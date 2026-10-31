@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: tasktracker-api
+  namespace: tasktracker
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: tasktracker-api
+
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

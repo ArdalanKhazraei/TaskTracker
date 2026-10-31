@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+appsettings.Development.json
+.env
