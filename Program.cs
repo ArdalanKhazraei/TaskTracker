@@ -26,7 +26,11 @@ app.MapControllers();
 
 // Liveness: the application process is running.
 app.MapGet("/health/live", () =>
-    Results.Ok(new { status = "Healthy" }));
+    Results.Ok(new
+    {
+        status = "Healthy",
+        version = "1.1"
+    }));
 
 // Readiness: the application can communicate with its database.
 app.MapGet("/health/ready", async (
