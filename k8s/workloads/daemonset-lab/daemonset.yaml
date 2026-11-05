@@ -1,0 +1,125 @@
+
+apiVersion: apps/v1
+kind: DaemonSet
+
+metadata:
+  name: node-heartbeat-agent
+  namespace: workloads-lab
+
+  labels:
+    app: node-heartbeat-agent
+
+spec:
+  selector:
+    matchLabels:
+      app: node-heartbeat-agent
+
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+
+  minReadySeconds: 5
+
+  template:
+    metadata:
+      labels:
+        app: node-heartbeat-agent
+
+    spec:
+      terminationGracePeriodSeconds: 10
+
+      # Only schedule on Linux nodes.
+      nodeSelector:
+        kubernetes.io/os: linux
+
+      # Explicitly tolerate control-plane taints.
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+
+        # Compatibility with older Kubernetes clusters.
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+          effect: NoSchedule
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: agent
+
+          image: busybox:1.36.1
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - sh
+            - -c
+            - |
+              echo "Starting Node Heartbeat Agent"
+
+              while true; do
+                echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] Node=$NODE_NAME Pod=$POD_NAME Heartbeat=OK"
+                sleep 5
+              done
+
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+
+            limits:
+              cpu: 100m
+              memory: 64Mi
+
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - kill -0 1
+
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - test -r /etc/hostname
+
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
