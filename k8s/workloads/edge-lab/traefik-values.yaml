@@ -1,0 +1,17 @@
+providers:
+  kubernetesIngress:
+    enabled: true
+  kubernetesGateway:
+    enabled: true
+
+# We will create our own GatewayClass and Gateway
+# rather than using the chart's automatically generated ones.
+gateway:
+  enabled: false
+
+gatewayClass:
+  enabled: false
+
+# A LoadBalancer implementation isn't needed for this lab.
+service:
+  type: ClusterIP
