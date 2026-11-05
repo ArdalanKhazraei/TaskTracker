@@ -1,0 +1,17 @@
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: stateful-demo-headless
+  namespace: workloads-lab
+spec:
+  clusterIP: None
+
+  selector:
+    app: stateful-demo
+
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
