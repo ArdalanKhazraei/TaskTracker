@@ -33,17 +33,6 @@ spec:
       nodeSelector:
         kubernetes.io/os: linux
 
-      # Explicitly tolerate control-plane taints.
-      tolerations:
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
-
-        # Compatibility with older Kubernetes clusters.
-        - key: node-role.kubernetes.io/master
-          operator: Exists
-          effect: NoSchedule
-
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
