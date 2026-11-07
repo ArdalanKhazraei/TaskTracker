@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskTracker.Contracts;
 using TaskTracker.Data;
 using TaskTracker.Models;
+using TaskTracker.Services;
 
 namespace TaskTracker.Controllers;
 
@@ -11,10 +12,17 @@ namespace TaskTracker.Controllers;
 public class TasksController : ControllerBase
 {
     private readonly TaskTrackerDbContext _db;
+    private readonly NotificationClient _notificationClient;
+    private readonly ILogger<TasksController> _logger;
 
-    public TasksController(TaskTrackerDbContext db)
+    public TasksController(
+        TaskTrackerDbContext db,
+        NotificationClient notificationClient,
+        ILogger<TasksController> logger)
     {
         _db = db;
+        _notificationClient = notificationClient;
+        _logger = logger;
     }
 
     // GET /api/tasks
@@ -55,6 +63,33 @@ public class TasksController : ControllerBase
         _db.Tasks.Add(task);
 
         await _db.SaveChangesAsync();
+
+        // Notify the notification service after saving the task.
+        var notification = new TaskCreatedNotification(
+            task.Id,
+            task.Title,
+            task.CreatedAtUtc);
+
+        try
+        {
+            await _notificationClient.SendTaskCreatedAsync(
+                notification,
+                HttpContext.RequestAborted);
+        }
+        catch (HttpRequestException exception)
+        {
+            _logger.LogWarning(
+                exception,
+                "Task {TaskId} was created, but notification delivery failed.",
+                task.Id);
+        }
+        catch (OperationCanceledException)
+            when (!HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogWarning(
+                "Notification request timed out for task {TaskId}.",
+                task.Id);
+        }
 
         return CreatedAtAction(
             nameof(GetById),

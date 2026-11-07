@@ -29,7 +29,7 @@ spec:
 
       containers:
         - name: tasktracker-api
-          image: tasktracker-api:1.1
+          image: tasktracker-api:1.2
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -43,6 +43,10 @@ spec:
           env:
             - name: ASPNETCORE_HTTP_PORTS
               value: "8080"
+
+            - name: NotificationService__BaseUrl
+              value: "http://tasktracker-notifications"
+              
             - name: ConnectionStrings__DefaultConnection
               valueFrom:
                 secretKeyRef:

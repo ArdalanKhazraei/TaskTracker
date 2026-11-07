@@ -1,11 +1,22 @@
 using Microsoft.EntityFrameworkCore;
 using TaskTracker.Data;
+using TaskTracker.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
 builder.Services.AddOpenApi();
+
+var notificationServiceBaseUrl =
+    builder.Configuration["NotificationService:BaseUrl"]
+    ?? "http://tasktracker-notifications";
+
+builder.Services.AddHttpClient<NotificationClient>(client =>
+{
+    client.BaseAddress = new Uri(notificationServiceBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
 
 var connectionString =
     builder.Configuration.GetConnectionString("DefaultConnection")
@@ -29,7 +40,7 @@ app.MapGet("/health/live", () =>
     Results.Ok(new
     {
         status = "Healthy",
-        version = "1.1"
+        version = "1.2"
     }));
 
 // Readiness: the application can communicate with its database.
