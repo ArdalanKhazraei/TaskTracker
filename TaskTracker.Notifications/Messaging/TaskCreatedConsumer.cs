@@ -98,6 +98,24 @@ public sealed class TaskCreatedConsumer : BackgroundService
                         body)
                     ?? throw new InvalidOperationException(
                         "Received an empty TaskCreated message.");
+                
+                _logger.LogWarning(
+                    "TEST: Received TaskId {TaskId}. Redelivered: {Redelivered}",
+                    notification.TaskId,
+                    eventArgs.Redelivered);
+
+                // TEST ONLY:
+                // Simulate an unexpected process crash before acknowledgement.
+                // RabbitMQ should redeliver this message after the worker restarts.
+                if (!eventArgs.Redelivered)
+                {
+                    _logger.LogCritical(
+                        "TEST: Simulating a worker crash before acknowledging TaskId {TaskId}",
+                        notification.TaskId);
+
+                    Environment.FailFast(
+                        "TEST: Simulated worker crash before message acknowledgement.");
+                }
 
                 // This is where the actual notification work will happen.
                 // For now, demonstrate successful message processing.
