@@ -29,7 +29,7 @@ spec:
 
       containers:
         - name: tasktracker-api
-          image: tasktracker-api:1.2
+          image: tasktracker-api:1.3
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -43,15 +43,42 @@ spec:
           env:
             - name: ASPNETCORE_HTTP_PORTS
               value: "8080"
-
-            - name: NotificationService__BaseUrl
-              value: "http://tasktracker-notifications"
               
             - name: ConnectionStrings__DefaultConnection
               valueFrom:
                 secretKeyRef:
                   name: tasktracker-db-secret
                   key: connection-string
+            
+            - name: RabbitMq__HostName
+              value: "tasktracker-rabbitmq"
+
+            - name: RabbitMq__Port
+              value: "5672"
+
+            - name: RabbitMq__UserName
+              valueFrom:
+                secretKeyRef:
+                  name: tasktracker-rabbitmq-secret
+                  key: RABBITMQ_DEFAULT_USER
+
+            - name: RabbitMq__Password
+              valueFrom:
+                secretKeyRef:
+                  name: tasktracker-rabbitmq-secret
+                  key: RABBITMQ_DEFAULT_PASS
+
+            - name: RabbitMq__VirtualHost
+              value: "/"
+
+            - name: RabbitMq__Exchange
+              value: "tasktracker.events"
+
+            - name: RabbitMq__Queue
+              value: "task-created"
+
+            - name: RabbitMq__RoutingKey
+              value: "task.created"
           
           securityContext:
             allowPrivilegeEscalation: false

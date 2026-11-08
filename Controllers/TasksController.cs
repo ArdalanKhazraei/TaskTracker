@@ -1,9 +1,10 @@
+
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TaskTracker.Contracts;
 using TaskTracker.Data;
+using TaskTracker.Messaging;
 using TaskTracker.Models;
-using TaskTracker.Services;
 
 namespace TaskTracker.Controllers;
 
@@ -12,16 +13,16 @@ namespace TaskTracker.Controllers;
 public class TasksController : ControllerBase
 {
     private readonly TaskTrackerDbContext _db;
-    private readonly NotificationClient _notificationClient;
+    private readonly TaskCreatedPublisher _publisher;
     private readonly ILogger<TasksController> _logger;
 
     public TasksController(
         TaskTrackerDbContext db,
-        NotificationClient notificationClient,
+        TaskCreatedPublisher publisher,
         ILogger<TasksController> logger)
     {
         _db = db;
-        _notificationClient = notificationClient;
+        _publisher = publisher;
         _logger = logger;
     }
 
@@ -64,7 +65,6 @@ public class TasksController : ControllerBase
 
         await _db.SaveChangesAsync();
 
-        // Notify the notification service after saving the task.
         var notification = new TaskCreatedNotification(
             task.Id,
             task.Title,
@@ -72,22 +72,17 @@ public class TasksController : ControllerBase
 
         try
         {
-            await _notificationClient.SendTaskCreatedAsync(
+            await _publisher.PublishTaskCreatedAsync(
                 notification,
                 HttpContext.RequestAborted);
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception)
         {
-            _logger.LogWarning(
+            // The task is already saved. Log the publishing failure
+            // rather than pretending that the database operation failed.
+            _logger.LogError(
                 exception,
-                "Task {TaskId} was created, but notification delivery failed.",
-                task.Id);
-        }
-        catch (OperationCanceledException)
-            when (!HttpContext.RequestAborted.IsCancellationRequested)
-        {
-            _logger.LogWarning(
-                "Notification request timed out for task {TaskId}.",
+                "Task {TaskId} was created, but its event could not be published.",
                 task.Id);
         }
 
