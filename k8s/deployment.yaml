@@ -29,7 +29,7 @@ spec:
 
       containers:
         - name: tasktracker-api
-          image: tasktracker-api:1.3
+          image: tasktracker-api:1.4
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -75,10 +75,19 @@ spec:
               value: "tasktracker.events"
 
             - name: RabbitMq__Queue
-              value: "task-created"
+              value: "task-created-v2"
 
             - name: RabbitMq__RoutingKey
               value: "task.created"
+            
+            - name: RabbitMq__DeadLetterExchange
+              value: "tasktracker.dead"
+
+            - name: RabbitMq__DeadLetterQueue
+              value: "task-created.dead"
+
+            - name: RabbitMq__DeadLetterRoutingKey
+              value: "task.created.dead"
           
           securityContext:
             allowPrivilegeEscalation: false

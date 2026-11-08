@@ -18,6 +18,10 @@ public sealed class TaskCreatedPublisher : IHostedService, IAsyncDisposable
     private string _queue = string.Empty;
     private string _routingKey = string.Empty;
 
+    private string _deadLetterExchange = string.Empty;
+    private string _deadLetterQueue = string.Empty;
+    private string _deadLetterRoutingKey = string.Empty;
+
     public TaskCreatedPublisher(
         IConfiguration configuration,
         ILogger<TaskCreatedPublisher> logger)
@@ -48,6 +52,15 @@ public sealed class TaskCreatedPublisher : IHostedService, IAsyncDisposable
 
         _routingKey = _configuration["RabbitMq:RoutingKey"]
             ?? "task.created";
+        
+        _deadLetterExchange = _configuration["RabbitMq:DeadLetterExchange"]
+            ?? "tasktracker.dead";
+
+        _deadLetterQueue = _configuration["RabbitMq:DeadLetterQueue"]
+            ?? "task-created.dead";
+
+        _deadLetterRoutingKey = _configuration["RabbitMq:DeadLetterRoutingKey"]
+            ?? "task.created.dead";
 
         _connection = await factory.CreateConnectionAsync(
             "TaskTracker API",
@@ -64,14 +77,27 @@ public sealed class TaskCreatedPublisher : IHostedService, IAsyncDisposable
             autoDelete: false,
             arguments: null,
             cancellationToken: cancellationToken);
+        
+        await _channel.ExchangeDeclareAsync(
+            exchange: _deadLetterExchange,
+            type: ExchangeType.Direct,
+            durable: true,
+            autoDelete: false,
+            arguments: null,
+            cancellationToken: cancellationToken);
 
-        // Declare a durable queue.
+        var queueArguments = new Dictionary<string, object?>
+        {
+            ["x-dead-letter-exchange"] = _deadLetterExchange,
+            ["x-dead-letter-routing-key"] = _deadLetterRoutingKey
+        };
+
         await _channel.QueueDeclareAsync(
             queue: _queue,
             durable: true,
             exclusive: false,
             autoDelete: false,
-            arguments: null,
+            arguments: queueArguments,
             cancellationToken: cancellationToken);
 
         // Connect the queue to the exchange.
@@ -79,6 +105,21 @@ public sealed class TaskCreatedPublisher : IHostedService, IAsyncDisposable
             queue: _queue,
             exchange: _exchange,
             routingKey: _routingKey,
+            arguments: null,
+            cancellationToken: cancellationToken);
+        
+        await _channel.QueueDeclareAsync(
+            queue: _deadLetterQueue,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            arguments: null,
+            cancellationToken: cancellationToken);
+
+        await _channel.QueueBindAsync(
+            queue: _deadLetterQueue,
+            exchange: _deadLetterExchange,
+            routingKey: _deadLetterRoutingKey,
             arguments: null,
             cancellationToken: cancellationToken);
 

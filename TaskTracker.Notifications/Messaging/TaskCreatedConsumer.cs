@@ -42,6 +42,18 @@ public sealed class TaskCreatedConsumer : BackgroundService
 
         var routingKey = _configuration["RabbitMq:RoutingKey"]
             ?? "task.created";
+        
+        var deadLetterExchange =
+            _configuration["RabbitMq:DeadLetterExchange"]
+            ?? "tasktracker.dead";
+
+        var deadLetterQueue =
+            _configuration["RabbitMq:DeadLetterQueue"]
+            ?? "task-created.dead";
+
+        var deadLetterRoutingKey =
+            _configuration["RabbitMq:DeadLetterRoutingKey"]
+            ?? "task.created.dead";
 
         await using var connection =
             await factory.CreateConnectionAsync(
@@ -60,9 +72,38 @@ public sealed class TaskCreatedConsumer : BackgroundService
             autoDelete: false,
             arguments: null,
             cancellationToken: stoppingToken);
+        
+        await channel.ExchangeDeclareAsync(
+            exchange: deadLetterExchange,
+            type: ExchangeType.Direct,
+            durable: true,
+            autoDelete: false,
+            arguments: null,
+            cancellationToken: stoppingToken);
+
+        var queueArguments = new Dictionary<string, object?>
+        {
+            ["x-dead-letter-exchange"] = deadLetterExchange,
+            ["x-dead-letter-routing-key"] = deadLetterRoutingKey
+        };
 
         await channel.QueueDeclareAsync(
             queue: queue,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            arguments: queueArguments,
+            cancellationToken: stoppingToken);
+
+        await channel.QueueBindAsync(
+            queue: queue,
+            exchange: exchange,
+            routingKey: routingKey,
+            arguments: null,
+            cancellationToken: stoppingToken);
+        
+        await channel.QueueDeclareAsync(
+            queue: deadLetterQueue,
             durable: true,
             exclusive: false,
             autoDelete: false,
@@ -70,9 +111,9 @@ public sealed class TaskCreatedConsumer : BackgroundService
             cancellationToken: stoppingToken);
 
         await channel.QueueBindAsync(
-            queue: queue,
-            exchange: exchange,
-            routingKey: routingKey,
+            queue: deadLetterQueue,
+            exchange: deadLetterExchange,
+            routingKey: deadLetterRoutingKey,
             arguments: null,
             cancellationToken: stoppingToken);
 
@@ -118,13 +159,12 @@ public sealed class TaskCreatedConsumer : BackgroundService
                 _logger.LogError(
                     exception,
                     "Failed to process a TaskCreated message. " +
-                    "The message will be requeued.");
+                    "Rejecting it so RabbitMQ can dead-letter it.");
 
-                // Do not lose the message when processing fails.
                 await channel.BasicNackAsync(
                     deliveryTag: eventArgs.DeliveryTag,
                     multiple: false,
-                    requeue: true);
+                    requeue: false);
             }
         };
 
