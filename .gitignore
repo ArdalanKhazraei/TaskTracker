@@ -5,6 +5,7 @@
 
 # dotenv files
 .env
+.env.rabbitmq
 
 # User-specific files
 *.rsuser

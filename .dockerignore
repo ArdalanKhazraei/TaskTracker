@@ -8,3 +8,4 @@
 *.suo
 appsettings.Development.json
 .env
+.env.rabbitmq
