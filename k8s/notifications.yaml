@@ -28,7 +28,7 @@ spec:
 
       containers:
         - name: notifications
-          image: tasktracker-notifications:1.8
+          image: tasktracker-notifications:1.9
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -56,6 +56,12 @@ spec:
                 secretKeyRef:
                   name: tasktracker-rabbitmq-secret
                   key: RABBITMQ_DEFAULT_PASS
+              
+            - name: ConnectionStrings__DefaultConnection
+              valueFrom:
+                secretKeyRef:
+                  name: tasktracker-db-secret
+                  key: connection-string
 
             - name: RabbitMq__VirtualHost
               value: "/"

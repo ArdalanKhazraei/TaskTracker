@@ -13,18 +13,23 @@ public sealed class TaskCreatedConsumer : BackgroundService
     private const string RetryCountHeader = "x-retry-count";
     private const int DefaultRetryDelayMilliseconds = 10000;
     private const int DefaultMaxRetries = 2;
+    private readonly ProcessedTaskStore _processedTaskStore;
 
     public TaskCreatedConsumer(
         IConfiguration configuration,
-        ILogger<TaskCreatedConsumer> logger)
+        ILogger<TaskCreatedConsumer> logger,
+        ProcessedTaskStore processedTaskStore)
     {
         _configuration = configuration;
         _logger = logger;
+        _processedTaskStore = processedTaskStore;
     }
 
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
+        await _processedTaskStore.InitializeAsync(stoppingToken);
+
         var factory = new ConnectionFactory
         {
             HostName = RequiredSetting("RabbitMq:HostName"),
@@ -203,6 +208,24 @@ public sealed class TaskCreatedConsumer : BackgroundService
                         body)
                     ?? throw new InvalidOperationException(
                         "Received an empty TaskCreated message.");
+                
+                var isNewMessage = await _processedTaskStore.TryRecordAsync(
+                    notification.TaskId,
+                    stoppingToken);
+
+                if (!isNewMessage)
+                {
+                    _logger.LogWarning(
+                        "Duplicate TaskCreated message for TaskId {TaskId}. " +
+                        "Skipping processing.",
+                        notification.TaskId);
+
+                    await channel.BasicAckAsync(
+                        deliveryTag: eventArgs.DeliveryTag,
+                        multiple: false);
+
+                    return;
+                }
 
                 // This is where the actual notification work will happen.
                 // For now, demonstrate successful message processing.
