@@ -212,17 +212,6 @@ public sealed class TaskCreatedConsumer : BackgroundService
                 var isNewMessage = await _processedTaskStore.TryRecordAsync(
                     notification.TaskId,
                     stoppingToken);
-                
-                if (isNewMessage && !eventArgs.Redelivered)
-                {
-                    _logger.LogCritical(
-                        "TEST: Crashing after recording TaskId {TaskId} " +
-                        "but before acknowledging it.",
-                        notification.TaskId);
-
-                    Environment.FailFast(
-                        "TEST: Simulated crash after database commit.");
-                }
 
                 if (!isNewMessage)
                 {
