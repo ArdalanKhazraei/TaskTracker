@@ -10,6 +10,9 @@ public sealed class TaskCreatedConsumer : BackgroundService
 {
     private readonly IConfiguration _configuration;
     private readonly ILogger<TaskCreatedConsumer> _logger;
+    private const string RetryCountHeader = "x-retry-count";
+    private const int DefaultRetryDelayMilliseconds = 10000;
+    private const int DefaultMaxRetries = 2;
 
     public TaskCreatedConsumer(
         IConfiguration configuration,
@@ -54,6 +57,26 @@ public sealed class TaskCreatedConsumer : BackgroundService
         var deadLetterRoutingKey =
             _configuration["RabbitMq:DeadLetterRoutingKey"]
             ?? "task.created.dead";
+        
+        var retryExchange =
+            _configuration["RabbitMq:RetryExchange"]
+            ?? "tasktracker.retry";
+
+        var retryQueue =
+            _configuration["RabbitMq:RetryQueue"]
+            ?? "task-created.retry";
+
+        var retryRoutingKey =
+            _configuration["RabbitMq:RetryRoutingKey"]
+            ?? "task.created.retry";
+
+        var retryDelayMilliseconds =
+            _configuration.GetValue<int?>("RabbitMq:RetryDelayMilliseconds")
+            ?? DefaultRetryDelayMilliseconds;
+
+        var maxRetries =
+            _configuration.GetValue<int?>("RabbitMq:MaxRetries")
+            ?? DefaultMaxRetries;
 
         await using var connection =
             await factory.CreateConnectionAsync(
@@ -63,6 +86,13 @@ public sealed class TaskCreatedConsumer : BackgroundService
         await using var channel =
             await connection.CreateChannelAsync(
                 cancellationToken: stoppingToken);
+        
+        await using var retryPublisherChannel =
+            await connection.CreateChannelAsync(
+                new CreateChannelOptions(
+                    publisherConfirmationsEnabled: true,
+                    publisherConfirmationTrackingEnabled: true),
+                stoppingToken);
 
         // Declare the same messaging topology as the publisher.
         await channel.ExchangeDeclareAsync(
@@ -123,8 +153,42 @@ public sealed class TaskCreatedConsumer : BackgroundService
             prefetchCount: 1,
             global: false,
             cancellationToken: stoppingToken);
+        
+        await retryPublisherChannel.ExchangeDeclareAsync(
+            exchange: retryExchange,
+            type: ExchangeType.Direct,
+            durable: true,
+            autoDelete: false,
+            arguments: null,
+            cancellationToken: stoppingToken);
+        
+        var retryQueueArguments = new Dictionary<string, object?>
+        {
+            ["x-queue-type"] = "quorum",
+            ["x-message-ttl"] = retryDelayMilliseconds,
+            ["x-dead-letter-exchange"] = exchange,
+            ["x-dead-letter-routing-key"] = routingKey,
+            ["x-dead-letter-strategy"] = "at-least-once",
+            ["x-overflow"] = "reject-publish",
+            ["x-max-length"] = 10000
+        };
+
+        await retryPublisherChannel.QueueDeclareAsync(
+            queue: retryQueue,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            arguments: retryQueueArguments,
+            cancellationToken: stoppingToken);
 
         var consumer = new AsyncEventingBasicConsumer(channel);
+
+        await retryPublisherChannel.QueueBindAsync(
+            queue: retryQueue,
+            exchange: retryExchange,
+            routingKey: retryRoutingKey,
+            arguments: null,
+            cancellationToken: stoppingToken);
 
         consumer.ReceivedAsync += async (_, eventArgs) =>
         {
@@ -154,17 +218,72 @@ public sealed class TaskCreatedConsumer : BackgroundService
                     deliveryTag: eventArgs.DeliveryTag,
                     multiple: false);
             }
-            catch (Exception exception)
+            catch (JsonException exception)
             {
                 _logger.LogError(
                     exception,
-                    "Failed to process a TaskCreated message. " +
-                    "Rejecting it so RabbitMQ can dead-letter it.");
+                    "Invalid TaskCreated message. Sending it to the dead-letter queue.");
 
                 await channel.BasicNackAsync(
                     deliveryTag: eventArgs.DeliveryTag,
                     multiple: false,
                     requeue: false);
+            }
+            catch (Exception exception)
+            {
+                var retryCount = GetRetryCount(eventArgs.BasicProperties.Headers);
+
+                if (retryCount >= maxRetries)
+                {
+                    _logger.LogError(
+                        exception,
+                        "TaskCreated message failed after {MaxRetries} retries. " +
+                        "Sending it to the dead-letter queue.",
+                        maxRetries);
+
+                    await channel.BasicNackAsync(
+                        deliveryTag: eventArgs.DeliveryTag,
+                        multiple: false,
+                        requeue: false);
+
+                    return;
+                }
+
+                var updatedHeaders = eventArgs.BasicProperties.Headers is null
+                    ? new Dictionary<string, object?>()
+                    : new Dictionary<string, object?>(
+                        eventArgs.BasicProperties.Headers);
+
+                updatedHeaders[RetryCountHeader] = retryCount + 1;
+
+                var retryProperties = new BasicProperties
+                {
+                    ContentType = eventArgs.BasicProperties.ContentType,
+                    DeliveryMode = DeliveryModes.Persistent,
+                    MessageId = eventArgs.BasicProperties.MessageId,
+                    CorrelationId = eventArgs.BasicProperties.CorrelationId,
+                    Headers = updatedHeaders
+                };
+
+                _logger.LogWarning(
+                    exception,
+                    "TaskCreated processing failed. Scheduling retry {RetryNumber} of {MaxRetries}.",
+                    retryCount + 1,
+                    maxRetries);
+
+                // First publish the retry copy and wait for RabbitMQ's confirmation.
+                await retryPublisherChannel.BasicPublishAsync(
+                    exchange: retryExchange,
+                    routingKey: retryRoutingKey,
+                    mandatory: true,
+                    basicProperties: retryProperties,
+                    body: eventArgs.Body,
+                    cancellationToken: stoppingToken);
+
+                // Only acknowledge the original after the retry publication succeeds.
+                await channel.BasicAckAsync(
+                    deliveryTag: eventArgs.DeliveryTag,
+                    multiple: false);
             }
         };
 
@@ -189,5 +308,23 @@ public sealed class TaskCreatedConsumer : BackgroundService
         return _configuration[key]
             ?? throw new InvalidOperationException(
                 $"Missing required configuration: {key}");
+    }
+
+    private static int GetRetryCount(
+        IDictionary<string, object?>? headers)
+    {
+        if (headers is null ||
+            !headers.TryGetValue(RetryCountHeader, out var value))
+        {
+            return 0;
+        }
+
+        return value switch
+        {
+            int count => count,
+            long count => checked((int)count),
+            byte count => count,
+            _ => 0
+        };
     }
 }

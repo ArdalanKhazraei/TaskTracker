@@ -28,7 +28,7 @@ spec:
 
       containers:
         - name: notifications
-          image: tasktracker-notifications:1.6
+          image: tasktracker-notifications:1.8
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -77,6 +77,21 @@ spec:
 
             - name: RabbitMq__DeadLetterRoutingKey
               value: "task.created.dead"
+            
+            - name: RabbitMq__RetryExchange
+              value: "tasktracker.retry"
+
+            - name: RabbitMq__RetryQueue
+              value: "task-created.retry"
+
+            - name: RabbitMq__RetryRoutingKey
+              value: "task.created.retry"
+
+            - name: RabbitMq__RetryDelayMilliseconds
+              value: "10000"
+
+            - name: RabbitMq__MaxRetries
+              value: "2"
 
           securityContext:
             allowPrivilegeEscalation: false
