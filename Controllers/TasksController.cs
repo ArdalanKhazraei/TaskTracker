@@ -3,8 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TaskTracker.Contracts;
 using TaskTracker.Data;
-using TaskTracker.Messaging;
 using TaskTracker.Models;
+using System.Text.Json;
+using TaskTracker.Outbox;
 
 namespace TaskTracker.Controllers;
 
@@ -13,17 +14,11 @@ namespace TaskTracker.Controllers;
 public class TasksController : ControllerBase
 {
     private readonly TaskTrackerDbContext _db;
-    private readonly TaskCreatedPublisher _publisher;
-    private readonly ILogger<TasksController> _logger;
 
     public TasksController(
-        TaskTrackerDbContext db,
-        TaskCreatedPublisher publisher,
-        ILogger<TasksController> logger)
+        TaskTrackerDbContext db)
     {
         _db = db;
-        _publisher = publisher;
-        _logger = logger;
     }
 
     // GET /api/tasks
@@ -53,8 +48,12 @@ public class TasksController : ControllerBase
     // POST /api/tasks
     [HttpPost]
     public async Task<ActionResult<TaskItem>> Create(
-        CreateTaskRequest request)
+        CreateTaskRequest request,
+        CancellationToken cancellationToken)
     {
+        await using var transaction =
+            await _db.Database.BeginTransactionAsync(cancellationToken);
+
         var task = new TaskItem
         {
             Title = request.Title,
@@ -63,28 +62,29 @@ public class TasksController : ControllerBase
 
         _db.Tasks.Add(task);
 
-        await _db.SaveChangesAsync();
+        // Save first so PostgreSQL generates the Task ID.
+        // The transaction is still open, so this is not committed yet.
+        await _db.SaveChangesAsync(cancellationToken);
 
         var notification = new TaskCreatedNotification(
             task.Id,
             task.Title,
             task.CreatedAtUtc);
 
-        try
+        var outboxMessage = new OutboxMessage
         {
-            await _publisher.PublishTaskCreatedAsync(
-                notification,
-                HttpContext.RequestAborted);
-        }
-        catch (Exception exception)
-        {
-            // The task is already saved. Log the publishing failure
-            // rather than pretending that the database operation failed.
-            _logger.LogError(
-                exception,
-                "Task {TaskId} was created, but its event could not be published.",
-                task.Id);
-        }
+            Id = Guid.NewGuid(),
+            Type = "TaskCreated",
+            Payload = JsonSerializer.Serialize(notification),
+            OccurredAtUtc = DateTime.UtcNow
+        };
+
+        _db.OutboxMessages.Add(outboxMessage);
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        // Task and OutboxMessage become durable together.
+        await transaction.CommitAsync(cancellationToken);
 
         return CreatedAtAction(
             nameof(GetById),

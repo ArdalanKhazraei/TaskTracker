@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TaskTracker.Models;
+using TaskTracker.Outbox;
 
 namespace TaskTracker.Data;
 
@@ -12,4 +13,33 @@ public class TaskTrackerDbContext : DbContext
     }
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
+
+    public DbSet<OutboxMessage> OutboxMessages =>
+        Set<OutboxMessage>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.HasKey(message => message.Id);
+
+            entity.Property(message => message.Type)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(message => message.Payload)
+                .IsRequired();
+
+            entity.Property(message => message.OccurredAtUtc)
+                .IsRequired();
+
+            entity.HasIndex(message => new
+            {
+                message.ProcessedAtUtc,
+                message.OccurredAtUtc
+            });
+        });
+    }
 }

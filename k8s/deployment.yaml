@@ -29,7 +29,7 @@ spec:
 
       containers:
         - name: tasktracker-api
-          image: tasktracker-api:1.4
+          image: tasktracker-api:1.6
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -88,6 +88,15 @@ spec:
 
             - name: RabbitMq__DeadLetterRoutingKey
               value: "task.created.dead"
+            
+            - name: Outbox__BatchSize
+              value: "10"
+
+            - name: Outbox__PollIntervalSeconds
+              value: "2"
+
+            - name: Outbox__ReconnectDelaySeconds
+              value: "5"
           
           securityContext:
             allowPrivilegeEscalation: false

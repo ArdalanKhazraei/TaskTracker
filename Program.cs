@@ -1,18 +1,13 @@
 
 using Microsoft.EntityFrameworkCore;
 using TaskTracker.Data;
-using TaskTracker.Messaging;
+using TaskTracker.Outbox;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
 builder.Services.AddOpenApi();
-
-builder.Services.AddSingleton<TaskCreatedPublisher>();
-
-builder.Services.AddSingleton<IHostedService>(serviceProvider =>
-    serviceProvider.GetRequiredService<TaskCreatedPublisher>());
 
 var connectionString =
     builder.Configuration.GetConnectionString("DefaultConnection")
@@ -21,6 +16,8 @@ var connectionString =
 
 builder.Services.AddDbContext<TaskTrackerDbContext>(options =>
     options.UseNpgsql(connectionString));
+
+builder.Services.AddHostedService<OutboxPublisher>();
 
 var app = builder.Build();
 
