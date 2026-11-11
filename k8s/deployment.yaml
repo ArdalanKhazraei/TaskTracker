@@ -29,7 +29,7 @@ spec:
 
       containers:
         - name: tasktracker-api
-          image: tasktracker-api:1.6
+          image: tasktracker-api:1.7
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -90,13 +90,16 @@ spec:
               value: "task.created.dead"
             
             - name: Outbox__BatchSize
-              value: "10"
+              value: "1"
 
             - name: Outbox__PollIntervalSeconds
               value: "2"
 
             - name: Outbox__ReconnectDelaySeconds
               value: "5"
+            
+            - name: Outbox__PauseAfterPublishForTesting
+              value: "true"
           
           securityContext:
             allowPrivilegeEscalation: false

@@ -14,6 +14,7 @@ public sealed class OutboxPublisher : BackgroundService
     private readonly int _batchSize;
     private readonly TimeSpan _pollInterval;
     private readonly TimeSpan _reconnectDelay;
+    private readonly bool _pauseAfterPublishForTesting;
 
     public OutboxPublisher(
         IServiceScopeFactory scopeFactory,
@@ -34,6 +35,9 @@ public sealed class OutboxPublisher : BackgroundService
         _reconnectDelay = TimeSpan.FromSeconds(
             configuration.GetValue<int?>(
                 "Outbox:ReconnectDelaySeconds") ?? 5);
+        
+        _pauseAfterPublishForTesting = configuration.GetValue<bool>(
+            "Outbox:PauseAfterPublishForTesting");
     }
 
     protected override async Task ExecuteAsync(
@@ -183,6 +187,18 @@ public sealed class OutboxPublisher : BackgroundService
                     basicProperties: properties,
                     body: body,
                     cancellationToken: cancellationToken);
+                
+                if (_pauseAfterPublishForTesting)
+                {
+                    _logger.LogWarning(
+                        "TEST MODE: RabbitMQ confirmed message {MessageId}. " +
+                        "Pausing before marking the outbox message as processed.",
+                        message.Id);
+
+                    await Task.Delay(
+                        Timeout.InfiniteTimeSpan,
+                        cancellationToken);
+                }
 
                 message.Attempts++;
                 message.ProcessedAtUtc = DateTime.UtcNow;
