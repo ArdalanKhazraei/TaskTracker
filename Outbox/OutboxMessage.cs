@@ -15,4 +15,6 @@ public sealed class OutboxMessage
     public int Attempts { get; set; }
 
     public string? LastError { get; set; }
+
+    public string? CorrelationId { get; set; }
 }

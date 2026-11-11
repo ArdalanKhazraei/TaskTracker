@@ -197,6 +197,14 @@ public sealed class TaskCreatedConsumer : BackgroundService
 
         consumer.ReceivedAsync += async (_, eventArgs) =>
         {
+            var correlationId = eventArgs.BasicProperties.CorrelationId;
+
+            using var logScope = _logger.BeginScope(
+                new Dictionary<string, object?>
+                {
+                    ["CorrelationId"] = correlationId ?? "missing"
+                });
+
             try
             {
                 // RabbitMQ.Client 7 owns the incoming memory.

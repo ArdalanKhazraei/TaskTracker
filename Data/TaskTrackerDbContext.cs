@@ -34,6 +34,9 @@ public class TaskTrackerDbContext : DbContext
 
             entity.Property(message => message.OccurredAtUtc)
                 .IsRequired();
+            
+            entity.Property(message => message.CorrelationId)
+                .HasMaxLength(128);
 
             entity.HasIndex(message => new
             {

@@ -76,7 +76,8 @@ public class TasksController : ControllerBase
             Id = Guid.NewGuid(),
             Type = "TaskCreated",
             Payload = JsonSerializer.Serialize(notification),
-            OccurredAtUtc = DateTime.UtcNow
+            OccurredAtUtc = DateTime.UtcNow,
+            CorrelationId = HttpContext.TraceIdentifier
         };
 
         _db.OutboxMessages.Add(outboxMessage);

@@ -176,7 +176,10 @@ public sealed class OutboxPublisher : BackgroundService
                     // always publish the same event ID.
                     MessageId = message.Id.ToString("N"),
 
-                    Type = message.Type
+                    Type = message.Type,
+
+                    // Transport metadata: links this event to its originating HTTP request.
+                    CorrelationId = message.CorrelationId
                 };
 
                 // Wait for RabbitMQ's publisher confirmation.
@@ -205,9 +208,11 @@ public sealed class OutboxPublisher : BackgroundService
                 message.LastError = null;
 
                 _logger.LogInformation(
-                    "Published outbox event {EventId} of type {EventType}",
+                    "Published outbox event {EventId} of type {EventType} " +
+                    "with correlation ID {CorrelationId}",
                     message.Id,
-                    message.Type);
+                    message.Type,
+                    message.CorrelationId);
             }
             catch (Exception exception)
                 when (!cancellationToken.IsCancellationRequested)
