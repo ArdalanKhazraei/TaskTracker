@@ -60,8 +60,8 @@ spec:
             - name: ConnectionStrings__DefaultConnection
               valueFrom:
                 secretKeyRef:
-                  name: tasktracker-db-secret
-                  key: connection-string
+                  name: notifications-db-secret
+                  key: ConnectionStrings__DefaultConnection
 
             - name: RabbitMq__VirtualHost
               value: "/"
