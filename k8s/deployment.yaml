@@ -29,7 +29,7 @@ spec:
 
       containers:
         - name: tasktracker-api
-          image: tasktracker-api:1.9
+          image: tasktracker-api:2.0
           imagePullPolicy: IfNotPresent
 
           ports:

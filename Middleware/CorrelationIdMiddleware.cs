@@ -31,10 +31,8 @@ public sealed class CorrelationIdMiddleware
 
         // Add it to every log entry written inside this request scope.
         using (_logger.BeginScope(
-            new Dictionary<string, object>
-            {
-                ["CorrelationId"] = correlationId
-            }))
+            "CorrelationId: {CorrelationId}",
+            correlationId))
         {
             await _next(context);
         }

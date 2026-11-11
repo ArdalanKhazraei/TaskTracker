@@ -200,10 +200,8 @@ public sealed class TaskCreatedConsumer : BackgroundService
             var correlationId = eventArgs.BasicProperties.CorrelationId;
 
             using var logScope = _logger.BeginScope(
-                new Dictionary<string, object?>
-                {
-                    ["CorrelationId"] = correlationId ?? "missing"
-                });
+                "CorrelationId: {CorrelationId}",
+                correlationId ?? "missing");
 
             try
             {
