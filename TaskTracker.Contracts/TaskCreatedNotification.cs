@@ -1,3 +1,4 @@
+
 namespace TaskTracker.Contracts;
 
 public sealed record TaskCreatedNotification(

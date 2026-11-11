@@ -1,7 +1,6 @@
 
 using Npgsql;
 using TaskTracker.Notifications.Messaging;
-using TaskTracker.Notifications.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
 

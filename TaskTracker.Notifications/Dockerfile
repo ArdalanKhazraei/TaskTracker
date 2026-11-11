@@ -1,21 +1,19 @@
+
 # Build stage
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 
 WORKDIR /src
 
-COPY TaskTracker.Notifications/*.csproj ./TaskTracker.Notifications/
-COPY *.csproj ./
+# Copy project files first to preserve Docker layer caching.
+COPY TaskTracker.Notifications/TaskTracker.Notifications.csproj ./TaskTracker.Notifications/
+COPY TaskTracker.Contracts/TaskTracker.Contracts.csproj ./TaskTracker.Contracts/
 
-WORKDIR /src/TaskTracker.Notifications
+RUN dotnet restore TaskTracker.Notifications/TaskTracker.Notifications.csproj
 
-RUN dotnet restore
-
-WORKDIR /src
+# Copy application source.
 COPY . .
 
-WORKDIR /src/TaskTracker.Notifications
-
-RUN dotnet publish \
+RUN dotnet publish TaskTracker.Notifications/TaskTracker.Notifications.csproj \
     -c Release \
     -o /app/publish \
     --no-restore
@@ -25,12 +23,11 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 
 WORKDIR /app
 
-# ---- FIX: Install the GSSAPI library required by Npgsql (PostgreSQL) ----
+# Npgsql requires GSSAPI support.
 USER root
 RUN apt-get update && \
     apt-get install -y --no-install-recommends libgssapi-krb5-2 && \
     rm -rf /var/lib/apt/lists/*
-# -----------------------------------------------------------------------
 
 COPY --from=build /app/publish .
 

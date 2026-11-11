@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\TaskTracker.csproj" />
+    <ProjectReference Include="..\TaskTracker.Contracts\TaskTracker.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

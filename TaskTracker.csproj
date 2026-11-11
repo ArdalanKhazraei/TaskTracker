@@ -19,10 +19,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="TaskTracker.Contracts/TaskTracker.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="TaskTracker.Notifications/**/*.cs" />
     <Content Remove="TaskTracker.Notifications\**" />
     <EmbeddedResource Remove="TaskTracker.Notifications\**" />
     <None Remove="TaskTracker.Notifications\**" />
+    <Compile Remove="TaskTracker.Contracts/**/*.cs" />
+    <Content Remove="TaskTracker.Contracts\**" />
+    <EmbeddedResource Remove="TaskTracker.Contracts\**" />
+    <None Remove="TaskTracker.Contracts\**" />
   </ItemGroup>
 
 </Project>
