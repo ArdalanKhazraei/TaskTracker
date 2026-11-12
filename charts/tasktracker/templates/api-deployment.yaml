@@ -36,6 +36,10 @@ spec:
               containerPort: 8080
               protocol: TCP
 
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.api.configMap }}
+
           env:
             - name: ASPNETCORE_HTTP_PORTS
               value: "8080"

@@ -7,6 +7,8 @@ api:
 
   replicas: 2
 
+  configMap: tasktracker-config
+
   image:
     repository: tasktracker-api
     tag: "2.1"
