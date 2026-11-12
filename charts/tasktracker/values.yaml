@@ -1,0 +1,121 @@
+
+# Keep resource names compatible with the existing Kubernetes deployment.
+fullnameOverride: tasktracker
+
+api:
+  enabled: true
+
+  replicas: 2
+
+  image:
+    repository: tasktracker-api
+    tag: "2.1"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: http
+
+  database:
+    existingSecret: tasktracker-db-secret
+    secretKey: connection-string
+
+  rabbitmq:
+    existingSecret: tasktracker-rabbitmq-secret
+    userKey: RABBITMQ_DEFAULT_USER
+    passwordKey: RABBITMQ_DEFAULT_PASS
+    host: tasktracker-rabbitmq
+    port: 5672
+    virtualHost: "/"
+    exchange: tasktracker.events
+    queue: task-created-v2
+    routingKey: task.created
+    deadLetterExchange: tasktracker.dead
+    deadLetterQueue: task-created.dead
+    deadLetterRoutingKey: task.created.dead
+
+  outbox:
+    batchSize: 10
+    pollIntervalSeconds: 2
+    reconnectDelaySeconds: 5
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  probes:
+    startup:
+      periodSeconds: 5
+      failureThreshold: 30
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 2
+      failureThreshold: 3
+
+notifications:
+  enabled: true
+
+  replicas: 1
+
+  image:
+    repository: tasktracker-notifications
+    tag: "2.5"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: http
+
+  database:
+    existingSecret: notifications-db-secret
+    secretKey: ConnectionStrings__DefaultConnection
+
+  rabbitmq:
+    existingSecret: tasktracker-rabbitmq-secret
+    userKey: RABBITMQ_DEFAULT_USER
+    passwordKey: RABBITMQ_DEFAULT_PASS
+    host: tasktracker-rabbitmq
+    port: 5672
+    virtualHost: "/"
+    exchange: tasktracker.events
+    queue: task-created-v2
+    routingKey: task.created
+    deadLetterExchange: tasktracker.dead
+    deadLetterQueue: task-created.dead
+    deadLetterRoutingKey: task.created.dead
+    retryExchange: tasktracker.retry
+    retryQueue: task-created.retry
+    retryRoutingKey: task.created.retry
+    retryDelayMilliseconds: 10000
+    maxRetries: 2
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+  probes:
+    startup:
+      periodSeconds: 5
+      failureThreshold: 30
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 2
+      failureThreshold: 3

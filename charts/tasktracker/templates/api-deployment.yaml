@@ -1,0 +1,129 @@
+
+{{- if .Values.api.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tasktracker.fullname" . }}-api
+  labels:
+    {{- include "tasktracker.labels" . | nindent 4 }}
+    app: {{ include "tasktracker.fullname" . }}-api
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels:
+      {{- include "tasktracker.apiSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tasktracker.labels" . | nindent 8 }}
+        {{- include "tasktracker.apiSelectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: tasktracker-api
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+
+          env:
+            - name: ASPNETCORE_HTTP_PORTS
+              value: "8080"
+
+            - name: ConnectionStrings__DefaultConnection
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.api.database.existingSecret }}
+                  key: {{ .Values.api.database.secretKey }}
+
+            - name: RabbitMq__HostName
+              value: {{ .Values.api.rabbitmq.host | quote }}
+
+            - name: RabbitMq__Port
+              value: {{ .Values.api.rabbitmq.port | quote }}
+
+            - name: RabbitMq__UserName
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.api.rabbitmq.existingSecret }}
+                  key: {{ .Values.api.rabbitmq.userKey }}
+
+            - name: RabbitMq__Password
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.api.rabbitmq.existingSecret }}
+                  key: {{ .Values.api.rabbitmq.passwordKey }}
+
+            - name: RabbitMq__VirtualHost
+              value: {{ .Values.api.rabbitmq.virtualHost | quote }}
+
+            - name: RabbitMq__Exchange
+              value: {{ .Values.api.rabbitmq.exchange | quote }}
+
+            - name: RabbitMq__Queue
+              value: {{ .Values.api.rabbitmq.queue | quote }}
+
+            - name: RabbitMq__RoutingKey
+              value: {{ .Values.api.rabbitmq.routingKey | quote }}
+
+            - name: RabbitMq__DeadLetterExchange
+              value: {{ .Values.api.rabbitmq.deadLetterExchange | quote }}
+
+            - name: RabbitMq__DeadLetterQueue
+              value: {{ .Values.api.rabbitmq.deadLetterQueue | quote }}
+
+            - name: RabbitMq__DeadLetterRoutingKey
+              value: {{ .Values.api.rabbitmq.deadLetterRoutingKey | quote }}
+
+            - name: Outbox__BatchSize
+              value: {{ .Values.api.outbox.batchSize | quote }}
+
+            - name: Outbox__PollIntervalSeconds
+              value: {{ .Values.api.outbox.pollIntervalSeconds | quote }}
+
+            - name: Outbox__ReconnectDelaySeconds
+              value: {{ .Values.api.outbox.reconnectDelaySeconds | quote }}
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: {{ .Values.api.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.api.probes.startup.failureThreshold }}
+
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: {{ .Values.api.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.api.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.api.probes.liveness.failureThreshold }}
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: {{ .Values.api.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.api.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.api.probes.readiness.failureThreshold }}
+{{- end }}

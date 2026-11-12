@@ -1,0 +1,11 @@
+
+apiVersion: v2
+name: tasktracker
+description: Helm chart for the TaskTracker microservices application
+type: application
+
+version: 0.1.0
+appVersion: "2.1"
+
+maintainers:
+  - name: TaskTracker

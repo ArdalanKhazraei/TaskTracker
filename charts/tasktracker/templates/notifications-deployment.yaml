@@ -1,0 +1,135 @@
+
+{{- if .Values.notifications.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tasktracker.fullname" . }}-notifications
+  labels:
+    {{- include "tasktracker.labels" . | nindent 4 }}
+    app: {{ include "tasktracker.fullname" . }}-notifications
+spec:
+  replicas: {{ .Values.notifications.replicas }}
+  selector:
+    matchLabels:
+      {{- include "tasktracker.notificationsSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tasktracker.labels" . | nindent 8 }}
+        {{- include "tasktracker.notificationsSelectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: notifications
+          image: "{{ .Values.notifications.image.repository }}:{{ .Values.notifications.image.tag }}"
+          imagePullPolicy: {{ .Values.notifications.image.pullPolicy }}
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+
+          env:
+            - name: ASPNETCORE_HTTP_PORTS
+              value: "8080"
+
+            - name: ConnectionStrings__DefaultConnection
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.database.existingSecret }}
+                  key: {{ .Values.notifications.database.secretKey }}
+
+            - name: RabbitMq__HostName
+              value: {{ .Values.notifications.rabbitmq.host | quote }}
+
+            - name: RabbitMq__Port
+              value: {{ .Values.notifications.rabbitmq.port | quote }}
+
+            - name: RabbitMq__UserName
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.rabbitmq.existingSecret }}
+                  key: {{ .Values.notifications.rabbitmq.userKey }}
+
+            - name: RabbitMq__Password
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.rabbitmq.existingSecret }}
+                  key: {{ .Values.notifications.rabbitmq.passwordKey }}
+
+            - name: RabbitMq__VirtualHost
+              value: {{ .Values.notifications.rabbitmq.virtualHost | quote }}
+
+            - name: RabbitMq__Exchange
+              value: {{ .Values.notifications.rabbitmq.exchange | quote }}
+
+            - name: RabbitMq__Queue
+              value: {{ .Values.notifications.rabbitmq.queue | quote }}
+
+            - name: RabbitMq__RoutingKey
+              value: {{ .Values.notifications.rabbitmq.routingKey | quote }}
+
+            - name: RabbitMq__DeadLetterExchange
+              value: {{ .Values.notifications.rabbitmq.deadLetterExchange | quote }}
+
+            - name: RabbitMq__DeadLetterQueue
+              value: {{ .Values.notifications.rabbitmq.deadLetterQueue | quote }}
+
+            - name: RabbitMq__DeadLetterRoutingKey
+              value: {{ .Values.notifications.rabbitmq.deadLetterRoutingKey | quote }}
+
+            - name: RabbitMq__RetryExchange
+              value: {{ .Values.notifications.rabbitmq.retryExchange | quote }}
+
+            - name: RabbitMq__RetryQueue
+              value: {{ .Values.notifications.rabbitmq.retryQueue | quote }}
+
+            - name: RabbitMq__RetryRoutingKey
+              value: {{ .Values.notifications.rabbitmq.retryRoutingKey | quote }}
+
+            - name: RabbitMq__RetryDelayMilliseconds
+              value: {{ .Values.notifications.rabbitmq.retryDelayMilliseconds | quote }}
+
+            - name: RabbitMq__MaxRetries
+              value: {{ .Values.notifications.rabbitmq.maxRetries | quote }}
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+          resources:
+            {{- toYaml .Values.notifications.resources | nindent 12 }}
+
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: {{ .Values.notifications.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.notifications.probes.startup.failureThreshold }}
+
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: {{ .Values.notifications.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.notifications.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.notifications.probes.liveness.failureThreshold }}
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: {{ .Values.notifications.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.notifications.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.notifications.probes.readiness.failureThreshold }}
+{{- end }}
