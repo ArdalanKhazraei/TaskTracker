@@ -1,0 +1,177 @@
+# TaskTracker — Architecture
+
+## Overview
+
+TaskTracker is a small microservices application deployed to Kubernetes.
+
+It consists of two independently deployable ASP.NET Core services:
+
+- **TaskTracker API** — owns task management and accepts HTTP requests.
+- **TaskTracker Notifications** — consumes task-created events and performs notification processing.
+
+The services communicate asynchronously through RabbitMQ. They share event contracts through a separate .NET class library.
+
+## Architecture
+
+```text
+                       HTTP
+                        |
+                        v
+                +----------------+
+                |  TaskTracker   |
+                |      API       |
+                +----------------+
+                   |          |
+                   |          |
+                   v          v
+              API database   Outbox
+                              |
+                              v
+                       Outbox Publisher
+                              |
+                              v
+                       +------------+
+                       | RabbitMQ   |
+                       +------------+
+                              |
+                              v
+                    task-created-v2
+                              |
+                              v
+                +----------------------+
+                | TaskTracker          |
+                | Notifications        |
+                +----------------------+
+                              |
+                              v
+                    Notifications DB
+```
+
+## Service responsibilities
+
+### TaskTracker API
+
+- Exposes task CRUD endpoints.
+- Owns task persistence.
+- Owns the transactional outbox.
+- Publishes events through the outbox background service.
+- Does not make synchronous HTTP calls to Notifications.
+
+### TaskTracker Notifications
+
+- Consumes `TaskCreated` events from RabbitMQ.
+- Owns its own PostgreSQL database and credentials.
+- Stores processed task IDs for idempotency.
+- Handles retries and dead-letter routing.
+- Does not reference the API project.
+
+### TaskTracker.Contracts
+
+Contains event contracts shared by services, including `TaskCreatedNotification`.
+
+It contains no service implementation or database access.
+
+## Database ownership
+
+Both services currently use the same PostgreSQL server, but they own separate logical databases and credentials.
+
+| Service | Database | Role |
+|---|---|---|
+| API | tasktracker | tasktracker |
+| Notifications | notifications | notifications |
+
+This provides logical ownership and prevents Notifications from depending on the API's database schema.
+
+The databases still share the same PostgreSQL server and therefore the same infrastructure failure domain.
+
+## Messaging and reliability
+
+### Transactional outbox
+
+Task creation and its corresponding outbox record are committed in the same database transaction.
+
+The API background publisher:
+
+1. Reads pending outbox records.
+2. Locks records using `FOR UPDATE SKIP LOCKED`.
+3. Publishes persistent messages to RabbitMQ.
+4. Waits for publisher confirmation.
+5. Marks successfully published records as processed.
+
+This prevents a committed task from permanently losing its corresponding event merely because RabbitMQ is temporarily unavailable.
+
+### Delivery guarantees
+
+The publisher provides at-least-once delivery, not exactly-once delivery.
+
+A crash after RabbitMQ confirms a publication but before the outbox transaction commits can result in duplicate delivery.
+
+Notifications protects against duplicate processing using a PostgreSQL unique key on `TaskId`.
+
+### Retries and dead-lettering
+
+Transient processing failures are retried through a dedicated retry queue with a delay.
+
+After the configured retry limit, messages are routed to the dead-letter queue.
+
+Malformed messages are rejected and dead-lettered.
+
+Dead-letter messages require operational inspection and an explicit recovery or discard decision.
+
+## Observability
+
+The API accepts an incoming `X-Correlation-ID` header or generates one when it is absent or invalid.
+
+The correlation ID travels through:
+
+1. API request middleware.
+2. The transactional outbox record.
+3. RabbitMQ message properties.
+4. Notifications consumer logging scopes.
+
+This enables operators to search logs across both services for a particular request.
+
+This is correlated logging, not full distributed tracing. OpenTelemetry spans and trace propagation have not been implemented.
+
+## Kubernetes deployment
+
+Each service has its own:
+
+- Docker image.
+- Kubernetes Deployment.
+- Kubernetes configuration and secrets.
+- Health endpoints.
+- Resource requests and limits.
+
+Notifications and the API can be deployed and scaled independently.
+
+RabbitMQ and PostgreSQL run as separate infrastructure workloads in the `tasktracker` namespace.
+
+Persistent storage is retained independently of application deployments.
+
+## Health checks
+
+Both services expose liveness and readiness endpoints.
+
+- Liveness determines whether the application process is running.
+- API readiness checks database connectivity.
+- Notifications readiness indicates that its database initialization and RabbitMQ consumer startup have succeeded.
+
+The API does not require RabbitMQ to be available to accept task creation requests. The transactional outbox allows it to continue accepting and persisting work while RabbitMQ is unavailable.
+
+## Known trade-offs and future improvements
+
+- Both databases share one PostgreSQL server, so they do not have independent infrastructure failure domains.
+- The outbox publisher holds a database transaction and row locks while publishing to RabbitMQ.
+- `SKIP LOCKED` allows multiple publishers to work concurrently, but strict global event ordering is not guaranteed.
+- Outbox records currently have no automated retention or archival policy.
+- Dead-letter messages require operational monitoring and handling.
+- Correlation IDs provide log correlation, but OpenTelemetry distributed tracing would provide richer observability.
+- The Notifications worker currently demonstrates processing and idempotency; actual external notification delivery is future application functionality.
+- The shared contracts project creates a build-time dependency between services, even though they remain independently deployable.
+
+## Architectural goal
+
+The goal is not to eliminate all dependencies. It is to establish clear service ownership, explicit communication contracts, independent persistence boundaries, and reliable asynchronous communication.
+
+Each service owns its behavior and data while collaborating through versionable contracts and durable messages.

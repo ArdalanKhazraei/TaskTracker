@@ -36,7 +36,7 @@ app.MapGet("/health/live", () =>
     Results.Ok(new
     {
         status = "Healthy",
-        version = "1.3"
+        version = "2.1"
     }));
 
 // Readiness: the application can communicate with its database.

@@ -3,6 +3,7 @@ using System.Text.Json;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using TaskTracker.Contracts;
+using TaskTracker.Notifications;
 
 namespace TaskTracker.Notifications.Messaging;
 
@@ -14,20 +15,25 @@ public sealed class TaskCreatedConsumer : BackgroundService
     private const int DefaultRetryDelayMilliseconds = 10000;
     private const int DefaultMaxRetries = 2;
     private readonly ProcessedTaskStore _processedTaskStore;
+    private readonly NotificationsWorkerStatus _workerStatus;
 
     public TaskCreatedConsumer(
         IConfiguration configuration,
         ILogger<TaskCreatedConsumer> logger,
-        ProcessedTaskStore processedTaskStore)
+        ProcessedTaskStore processedTaskStore,
+    NotificationsWorkerStatus workerStatus)
     {
         _configuration = configuration;
         _logger = logger;
         _processedTaskStore = processedTaskStore;
+        _workerStatus = workerStatus;
     }
 
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
+        _workerStatus.SetReady(false);
+
         await _processedTaskStore.InitializeAsync(stoppingToken);
 
         var factory = new ConnectionFactory
@@ -321,6 +327,12 @@ public sealed class TaskCreatedConsumer : BackgroundService
             autoAck: false,
             consumer: consumer,
             cancellationToken: stoppingToken);
+        
+        _workerStatus.SetReady(true);
+
+        _logger.LogInformation(
+            "Notifications worker is consuming from RabbitMQ queue {Queue}",
+            queue);
 
         _logger.LogInformation(
             "Notifications worker is consuming from RabbitMQ queue {Queue}",
@@ -355,5 +367,13 @@ public sealed class TaskCreatedConsumer : BackgroundService
             byte count => count,
             _ => 0
         };
+    }
+
+    public override Task StopAsync(
+        CancellationToken cancellationToken)
+    {
+        _workerStatus.SetReady(false);
+
+        return base.StopAsync(cancellationToken);
     }
 }

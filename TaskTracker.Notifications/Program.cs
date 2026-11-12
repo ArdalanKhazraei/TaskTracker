@@ -1,5 +1,6 @@
 
 using Npgsql;
+using TaskTracker.Notifications;
 using TaskTracker.Notifications.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,6 +17,8 @@ builder.Services.AddSingleton(
 
 builder.Services.AddSingleton<ProcessedTaskStore>();
 
+builder.Services.AddSingleton<NotificationsWorkerStatus>();
+
 var app = builder.Build();
 
 // Liveness: the application process is running.
@@ -26,10 +29,12 @@ app.MapGet("/health/live", () =>
     }));
 
 // Readiness: the worker application has started.
-app.MapGet("/health/ready", () =>
-    Results.Ok(new
-    {
-        status = "Ready"
-    }));
+app.MapGet("/health/ready", (
+    NotificationsWorkerStatus workerStatus) =>
+{
+    return workerStatus.IsReady
+        ? Results.Ok(new { status = "Ready" })
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+});
 
 app.Run();
