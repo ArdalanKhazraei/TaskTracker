@@ -121,3 +121,73 @@ notifications:
       periodSeconds: 5
       timeoutSeconds: 2
       failureThreshold: 3
+
+postgres:
+  enabled: true
+
+  replicas: 1
+
+  image:
+    repository: postgres
+    tag: "17"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 5432
+    targetPort: 5432
+
+  database:
+    existingSecret: tasktracker-db-secret
+    databaseKey: POSTGRES_DB
+    usernameKey: POSTGRES_USER
+    passwordKey: POSTGRES_PASSWORD
+
+  storage:
+    existingClaim: tasktracker-postgres-pvc
+    size: 1Gi
+    storageClassName: manual
+    accessMode: ReadWriteOnce
+    volumeName: tasktracker-postgres-pv
+    mountPath: /var/lib/postgresql/data
+    pgdata: /var/lib/postgresql/data/pgdata
+
+rabbitmq:
+  enabled: true
+
+  replicas: 1
+
+  image:
+    repository: rabbitmq
+    tag: "4-management"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 5672
+    managementPort: 15672
+
+  headlessService:
+    enabled: true
+
+  credentials:
+    existingSecret: tasktracker-rabbitmq-secret
+    usernameKey: RABBITMQ_DEFAULT_USER
+    passwordKey: RABBITMQ_DEFAULT_PASS
+    virtualHost: "/"
+
+  storage:
+    existingClaim: tasktracker-rabbitmq-pvc
+    size: 2Gi
+    storageClassName: manual
+    accessMode: ReadWriteOnce
+    volumeName: tasktracker-rabbitmq-pv
+    mountPath: /var/lib/rabbitmq
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi

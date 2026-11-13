@@ -1,0 +1,22 @@
+
+{{- if .Values.rabbitmq.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tasktracker.fullname" . }}-rabbitmq
+  labels:
+    {{- include "tasktracker.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.rabbitmq.service.type }}
+  ports:
+    - name: amqp
+      port: {{ .Values.rabbitmq.service.port }}
+      targetPort: 5672
+      protocol: TCP
+    - name: management
+      port: {{ .Values.rabbitmq.service.managementPort }}
+      targetPort: 15672
+      protocol: TCP
+  selector:
+    app: {{ include "tasktracker.fullname" . }}-rabbitmq
+{{- end }}

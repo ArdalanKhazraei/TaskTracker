@@ -1,0 +1,23 @@
+
+{{- if and .Values.rabbitmq.enabled .Values.rabbitmq.headlessService.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tasktracker.fullname" . }}-rabbitmq-headless
+  labels:
+    {{- include "tasktracker.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  type: ClusterIP
+  ports:
+    - name: amqp
+      port: {{ .Values.rabbitmq.service.port }}
+      targetPort: 5672
+      protocol: TCP
+    - name: management
+      port: {{ .Values.rabbitmq.service.managementPort }}
+      targetPort: 15672
+      protocol: TCP
+  selector:
+    app: {{ include "tasktracker.fullname" . }}-rabbitmq
+{{- end }}
