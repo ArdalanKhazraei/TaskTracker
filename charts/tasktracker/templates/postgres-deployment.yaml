@@ -25,6 +25,13 @@ spec:
       serviceAccountName: {{ include "tasktracker.fullname" . }}-postgres
       automountServiceAccountToken: false
 
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+
       containers:
         - name: postgres
           image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
@@ -32,6 +39,11 @@ spec:
           ports:
             - containerPort: 5432
               protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           env:
             - name: POSTGRES_DB
               valueFrom:
@@ -73,6 +85,7 @@ spec:
           volumeMounts:
             - name: postgres-storage
               mountPath: {{ .Values.postgres.storage.mountPath }}
+
       volumes:
         - name: postgres-storage
           persistentVolumeClaim:
