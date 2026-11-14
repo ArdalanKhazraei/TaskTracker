@@ -18,6 +18,9 @@ spec:
         {{- include "tasktracker.labels" . | nindent 8 }}
         {{- include "tasktracker.notificationsSelectorLabels" . | nindent 8 }}
     spec:
+      serviceAccountName: {{ include "tasktracker.fullname" . }}-notifications
+      automountServiceAccountToken: false
+
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

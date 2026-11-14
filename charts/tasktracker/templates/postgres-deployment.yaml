@@ -12,8 +12,8 @@ spec:
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxSurge: 25%
-      maxUnavailable: 25%
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: {{ include "tasktracker.fullname" . }}-db
@@ -22,6 +22,9 @@ spec:
       labels:
         app: {{ include "tasktracker.fullname" . }}-db
     spec:
+      serviceAccountName: {{ include "tasktracker.fullname" . }}-postgres
+      automountServiceAccountToken: false
+
       containers:
         - name: postgres
           image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
