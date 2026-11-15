@@ -12,7 +12,9 @@ spec:
   accessModes:
     - {{ .Values.postgres.storage.accessMode }}
   storageClassName: {{ .Values.postgres.storage.storageClassName }}
-  volumeName: {{ .Values.postgres.storage.volumeName }}
+  {{- with .Values.postgres.storage.volumeName }}
+  volumeName: {{ . | quote }}
+  {{- end }}
   volumeMode: Filesystem
   resources:
     requests:

@@ -191,3 +191,6 @@ rabbitmq:
     limits:
       cpu: 1000m
       memory: 1Gi
+
+networkPolicy:
+  enabled: false

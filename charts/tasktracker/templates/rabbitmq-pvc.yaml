@@ -12,7 +12,9 @@ spec:
   accessModes:
     - {{ .Values.rabbitmq.storage.accessMode }}
   storageClassName: {{ .Values.rabbitmq.storage.storageClassName }}
-  volumeName: {{ .Values.rabbitmq.storage.volumeName }}
+  {{- with .Values.rabbitmq.storage.volumeName }}
+  volumeName: {{ . | quote }}
+  {{- end }}
   volumeMode: Filesystem
   resources:
     requests:

@@ -1,0 +1,41 @@
+
+# Isolated NetworkPolicy test deployment.
+# All resources are confined to the tasktracker-netpol namespace.
+
+fullnameOverride: tasktracker-netpol
+
+api:
+  replicas: 1
+  configMap: tasktracker-netpol-config
+  database:
+    existingSecret: tasktracker-netpol-db-secret
+  rabbitmq:
+    existingSecret: tasktracker-netpol-rabbitmq-secret
+    host: tasktracker-netpol-rabbitmq
+
+notifications:
+  replicas: 1
+  database:
+    existingSecret: tasktracker-netpol-notifications-db-secret
+  rabbitmq:
+    existingSecret: tasktracker-netpol-rabbitmq-secret
+    host: tasktracker-netpol-rabbitmq
+
+postgres:
+  database:
+    existingSecret: tasktracker-netpol-db-secret
+  storage:
+    existingClaim: tasktracker-netpol-postgres-pvc
+    storageClassName: standard
+    volumeName: ""
+
+rabbitmq:
+  credentials:
+    existingSecret: tasktracker-netpol-rabbitmq-secret
+  storage:
+    existingClaim: tasktracker-netpol-rabbitmq-pvc
+    storageClassName: standard
+    volumeName: ""
+
+networkPolicy:
+  enabled: true
