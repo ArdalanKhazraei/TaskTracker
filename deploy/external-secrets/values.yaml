@@ -1,0 +1,62 @@
+
+# Restrict ESO reconciliation to the TaskTracker lab namespace.
+scopedNamespace: tasktracker-netpol
+scopedRBAC: true
+
+# We only need namespaced SecretStore and ExternalSecret resources.
+processClusterExternalSecret: false
+processClusterPushSecret: false
+processClusterStore: false
+processSecretStore: true
+processClusterGenerator: false
+processPushSecret: false
+
+crds:
+  createClusterExternalSecret: false
+  createClusterSecretStore: false
+  createSecretStore: true
+  createClusterGenerator: false
+  createClusterPushSecret: false
+  createPushSecret: false
+
+# One controller replica; no leader election required.
+replicaCount: 1
+leaderElect: false
+
+serviceAccount:
+  create: true
+  automount: true
+
+rbac:
+  create: false
+  leaderElection:
+    create: false
+  serviceAccountTokenCreate: false
+  servicebindings:
+    create: false
+  aggregateToView: false
+  aggregateToEdit: false
+  aggregateToAdmin: false
+
+# Not an OpenShift cluster.
+openshiftFinalizers: false
+
+# Keep the optional components disabled.
+webhook:
+  create: true
+  replicaCount: 1
+
+certController:
+  create: true
+  replicaCount: 1
+  rbac:
+    create: false
+  serviceAccount:
+    create: true
+    automount: true
+
+bitwarden-sdk-server:
+  enabled: false
+
+networkPolicy:
+  enabled: false

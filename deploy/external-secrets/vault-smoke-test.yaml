@@ -1,0 +1,19 @@
+
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: vault-smoke-test
+  namespace: tasktracker-netpol
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    name: tasktracker-vault
+    kind: SecretStore
+  target:
+    name: vault-smoke-test
+    creationPolicy: Owner
+  data:
+    - secretKey: smoke-test
+      remoteRef:
+        key: tasktracker-netpol/eso-smoke-test
+        property: smoke-test
