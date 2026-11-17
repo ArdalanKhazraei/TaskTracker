@@ -149,6 +149,29 @@ RabbitMQ and PostgreSQL run as separate infrastructure workloads in the `tasktra
 
 Persistent storage is retained independently of application deployments.
 
+### Container and image security
+
+Application images are built using multi-stage Dockerfiles. The .NET SDK is used only during the build stage; the final application images use the ASP.NET Core runtime image.
+
+The API and Notifications images are built in Release configuration and run as non-root users. Their container security settings include:
+
+- `runAsNonRoot: true`.
+- Dedicated non-root UID and GID (`10001`).
+- `seccompProfile: RuntimeDefault`.
+- `allowPrivilegeEscalation: false`.
+- All Linux capabilities dropped.
+- `readOnlyRootFilesystem: true`.
+
+PostgreSQL and RabbitMQ also run as non-root users (UID/GID `999`), use `RuntimeDefault` seccomp, disable privilege escalation, and drop all Linux capabilities. Their root filesystems are not configured as read-only because their runtime and data paths require writable storage.
+
+The Docker build context excludes environment files, certificate and key files, and directories named `secrets` through `.dockerignore`. These exclusions reduce accidental inclusion in build contexts; they do not replace secret management or access controls.
+
+Images are assessed with Trivy. At the time of the Milestone 6 assessment, the API, Notifications, and RabbitMQ images had no reported HIGH or CRITICAL vulnerabilities after refresh.
+
+The official `postgres:17` image retains upstream vulnerability findings, including findings affecting `libxml2` and `gosu`. The official image was retained rather than introducing a custom PostgreSQL image solely to address scanner findings. These residual findings must be monitored and reassessed when upstream images are refreshed.
+
+The security settings are defined in the Helm chart templates and were verified in both rendered manifests and running Pods.
+
 ## Health checks
 
 Both services expose liveness and readiness endpoints.
