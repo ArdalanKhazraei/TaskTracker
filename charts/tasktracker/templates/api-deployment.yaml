@@ -38,14 +38,33 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
+          {{ if .Values.api.tls.enabled }}
+            - name: https
+              containerPort: {{ .Values.api.tls.port }}
+              protocol: TCP
+          {{ end }}
 
           envFrom:
             - configMapRef:
                 name: {{ .Values.api.configMap }}
 
           env:
+            {{ if .Values.api.tls.enabled }}
+            - name: ASPNETCORE_Kestrel__Endpoints__Http__Url
+              value: "http://+:8080"
+
+            - name: ASPNETCORE_Kestrel__Endpoints__Https__Url
+              value: "https://+:8443"
+
+            - name: ASPNETCORE_Kestrel__Endpoints__Https__Certificate__Path
+              value: {{ printf "%s/tls.crt" .Values.api.tls.mountPath | quote }}
+
+            - name: ASPNETCORE_Kestrel__Endpoints__Https__Certificate__KeyPath
+              value: {{ printf "%s/tls.key" .Values.api.tls.mountPath | quote }}
+            {{ else }}
             - name: ASPNETCORE_HTTP_PORTS
               value: "8080"
+            {{ end }}
 
             - name: ConnectionStrings__DefaultConnection
               valueFrom:
@@ -101,6 +120,13 @@ spec:
             - name: Outbox__ReconnectDelaySeconds
               value: {{ .Values.api.outbox.reconnectDelaySeconds | quote }}
 
+          {{ if .Values.api.tls.enabled }}
+          volumeMounts:
+            - name: api-tls
+              mountPath: {{ .Values.api.tls.mountPath | quote }}
+              readOnly: true
+          {{ end }}
+
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -133,4 +159,12 @@ spec:
             periodSeconds: {{ .Values.api.probes.readiness.periodSeconds }}
             timeoutSeconds: {{ .Values.api.probes.readiness.timeoutSeconds }}
             failureThreshold: {{ .Values.api.probes.readiness.failureThreshold }}
+
+      {{ if .Values.api.tls.enabled }}
+      volumes:
+        - name: api-tls
+          secret:
+            secretName: {{ .Values.api.tls.secretName }}
+            defaultMode: 0440
+      {{ end }}
 {{- end }}

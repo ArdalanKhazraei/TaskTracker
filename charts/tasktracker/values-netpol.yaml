@@ -12,6 +12,12 @@ api:
   rabbitmq:
     existingSecret: tasktracker-netpol-rabbitmq-secret
     host: tasktracker-netpol-rabbitmq
+  tls:
+    enabled: true
+    secretName: tasktracker-netpol-api-tls
+    mountPath: /etc/tasktracker/tls
+    port: 8443
+    servicePort: 443
 
 notifications:
   replicas: 1

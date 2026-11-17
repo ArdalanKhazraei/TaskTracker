@@ -63,6 +63,13 @@ api:
       timeoutSeconds: 2
       failureThreshold: 3
 
+  tls:
+    enabled: false
+    secretName: ""
+    mountPath: /etc/tasktracker/tls
+    port: 8443
+    servicePort: 443
+
 notifications:
   enabled: true
 

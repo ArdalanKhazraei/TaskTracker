@@ -172,6 +172,25 @@ The official `postgres:17` image retains upstream vulnerability findings, includ
 
 The security settings are defined in the Helm chart templates and were verified in both rendered manifests and running Pods.
 
+### TLS and certificate management
+
+The TaskTracker API supports optional TLS termination directly in the ASP.NET Core Kestrel server. TLS is disabled by default in the Helm chart and can be enabled through the API TLS values.
+
+When enabled:
+
+- Kestrel listens on HTTP port `8080` and HTTPS port `8443`.
+- The Kubernetes API Service exposes HTTPS on port `443`, targeting the container's HTTPS port.
+- The API certificate and private key are provided through a Kubernetes TLS Secret.
+- The Secret is mounted read-only at `/etc/tasktracker/tls` by default, with file permissions set to `0440`.
+- Kestrel loads `tls.crt` and `tls.key` from the mounted Secret.
+- HTTP port `8080` remains available inside the Pod for Kubernetes health probes; the API Service exposes HTTPS.
+
+The lab deployment enables TLS using the `tasktracker-netpol-api-tls` Secret. Its certificate is signed by a dedicated lab CA and includes the Kubernetes Service DNS names as Subject Alternative Names. The CA private key is kept outside the Kubernetes cluster and repository.
+
+The lab TLS configuration was verified by connecting to the API through a Kubernetes Service port-forward using `curl` with the lab CA certificate. Both `/health/live` and `/health/ready` returned HTTP 200, with successful certificate-chain and hostname verification.
+
+The certificate Secret is provisioned separately from Helm. The chart references the Secret but does not create or manage its certificate lifecycle. Certificate renewal and rotation therefore require separate operational procedures.
+
 ## Health checks
 
 Both services expose liveness and readiness endpoints.

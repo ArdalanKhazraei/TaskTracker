@@ -11,8 +11,15 @@ spec:
   selector:
     {{- include "tasktracker.apiSelectorLabels" . | nindent 4 }}
   ports:
+    {{ if .Values.api.tls.enabled }}
+    - name: https
+      port: {{ .Values.api.tls.servicePort }}
+      targetPort: https
+      protocol: TCP
+    {{ else }}
     - name: http
       port: {{ .Values.api.service.port }}
       targetPort: {{ .Values.api.service.targetPort }}
       protocol: TCP
+    {{ end }}
 {{- end }}
