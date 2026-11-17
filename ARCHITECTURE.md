@@ -133,6 +133,42 @@ This enables operators to search logs across both services for a particular requ
 
 This is correlated logging, not full distributed tracing. OpenTelemetry spans and trace propagation have not been implemented.
 
+### Kubernetes monitoring platform
+
+The project uses a separate observability namespace for monitoring infrastructure.
+
+The initial monitoring platform consists of:
+
+- Metrics Server for Kubernetes resource metrics and the Metrics API.
+- Prometheus for metrics collection, querying and time-series storage.
+- Prometheus Operator for managing Prometheus resources.
+- Grafana for dashboards and visualization.
+- Alertmanager for alert management.
+- kube-state-metrics for Kubernetes object-state metrics.
+- Node Exporter for host-level metrics.
+
+Metrics Server is used by Kubernetes resource-metric consumers such as
+`kubectl top` and the Horizontal Pod Autoscaler. It is not the
+long-term metrics database.
+
+Prometheus independently collects metrics from Kubernetes components
+and monitored applications.
+
+The monitoring infrastructure is deployed through a separate Helm
+release and does not modify the TaskTracker application release.
+
+Prometheus, Grafana and Alertmanager use persistent storage.
+
+The initial kind configuration disables scraping of etcd,
+kube-controller-manager, kube-scheduler and kube-proxy because
+their metrics endpoints are not exposed for scraping in this setup.
+
+Metrics Server uses an insecure kubelet TLS verification workaround
+for the local kind environment. This is not a production configuration.
+
+Application-specific metrics instrumentation, centralized logging
+and distributed tracing are separate implementation milestones.
+
 ## Kubernetes deployment
 
 Each service has its own:

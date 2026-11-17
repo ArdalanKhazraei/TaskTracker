@@ -1,0 +1,27 @@
+image:
+  repository: registry.k8s.io/metrics-server/metrics-server
+  tag: v0.9.1
+  pullPolicy: IfNotPresent
+
+# Development-only workaround for kind's kubelet certificates.
+args:
+  - --kubelet-insecure-tls
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 200Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# Expose Metrics Server's own internal metrics to Prometheus.
+metrics:
+  enabled: true
+
+serviceMonitor:
+  enabled: true
+  additionalLabels:
+    release: monitoring
+  interval: 30s
+  scrapeTimeout: 10s
