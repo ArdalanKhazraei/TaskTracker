@@ -149,6 +149,51 @@ RabbitMQ and PostgreSQL run as separate infrastructure workloads in the `tasktra
 
 Persistent storage is retained independently of application deployments.
 
+### Workload identity and RBAC
+
+Each application workload uses a dedicated Kubernetes ServiceAccount:
+
+- `tasktracker-netpol-api`.
+- `tasktracker-netpol-notifications`.
+- `tasktracker-netpol-postgres`.
+- `tasktracker-netpol-rabbitmq`.
+
+Automatic mounting of ServiceAccount API tokens is disabled for all four application workloads. These application ServiceAccounts have no application-specific RoleBindings or ClusterRoleBindings, so they are not granted additional Kubernetes API permissions through application-level RBAC.
+
+The External Secrets Operator operates separately, using its own ServiceAccount and the permissions required to synchronize secrets from Vault.
+
+### Network isolation
+
+The security lab uses Calico NetworkPolicies to enforce default-deny ingress and egress for the API, Notifications, PostgreSQL, and RabbitMQ workloads.
+
+Explicit allow rules permit only the required communication:
+
+- API and Notifications can reach PostgreSQL on TCP port `5432`.
+- API and Notifications can reach RabbitMQ on TCP port `5672`.
+- PostgreSQL and RabbitMQ accept application traffic only from the API and Notifications workloads.
+- Workloads can reach cluster DNS over UDP and TCP port `53`.
+- No general application ingress is permitted by these policies.
+
+The policies are enabled in the security lab configuration. Their behavior was validated with connectivity tests covering both permitted and denied traffic.
+
+### Secret management with Vault and External Secrets Operator
+
+The security lab uses HashiCorp Vault with the External Secrets Operator (ESO) to manage application secrets.
+
+Vault stores application credentials in a KV v2 secrets engine. ESO authenticates to Vault using Kubernetes authentication and a dedicated ServiceAccount. A Vault policy restricts access to the `tasktracker-netpol` application secret paths.
+
+A Kubernetes SecretStore connects ESO to Vault. ExternalSecret resources synchronize the required values into Kubernetes Secrets consumed by the application workloads.
+
+This keeps secret values outside Helm values files and the application repository. The application workloads continue to consume their expected Kubernetes Secret names and keys. ESO periodically refreshes the synchronized Kubernetes Secrets from Vault according to each ExternalSecret's refresh interval. Application-level credential reload behavior remains the responsibility of the consuming workloads.
+
+### Kubernetes Secrets encryption at rest
+
+The security lab cluster is configured to encrypt Kubernetes Secrets at rest using the API server encryption provider configuration.
+
+The active provider is `aescbc`, using a dedicated encryption key. Existing Secrets were re-encrypted and verified to use the active key. The encryption key and configuration are stored with restricted filesystem permissions on the lab control-plane node, with backups maintained separately.
+
+This configuration applies to the security lab cluster only. It is a cluster-level control and is not configured by the TaskTracker Helm chart.
+
 ### Container and image security
 
 Application images are built using multi-stage Dockerfiles. The .NET SDK is used only during the build stage; the final application images use the ASP.NET Core runtime image.
