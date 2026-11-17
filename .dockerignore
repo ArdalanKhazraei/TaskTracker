@@ -9,3 +9,8 @@
 appsettings.Development.json
 .env
 .env.rabbitmq
+.env.notifications-db
+*.pfx
+*.pem
+*.key
+**/secrets/
