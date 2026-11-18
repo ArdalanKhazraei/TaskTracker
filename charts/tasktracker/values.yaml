@@ -19,6 +19,12 @@ api:
     port: 80
     targetPort: http
 
+  metrics:
+    enabled: true
+    port: 9090
+    serviceMonitor:
+      enabled: true
+
   database:
     existingSecret: tasktracker-db-secret
     secretKey: connection-string

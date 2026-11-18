@@ -22,4 +22,10 @@ spec:
       targetPort: {{ .Values.api.service.targetPort }}
       protocol: TCP
     {{ end }}
+    {{- if .Values.api.metrics.enabled }}
+    - name: metrics
+      port: {{ .Values.api.metrics.port }}
+      targetPort: http
+      protocol: TCP
+    {{- end }}
 {{- end }}

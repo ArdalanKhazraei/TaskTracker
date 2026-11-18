@@ -1,5 +1,6 @@
 
 using Microsoft.EntityFrameworkCore;
+using Prometheus;
 using TaskTracker.Data;
 using TaskTracker.Outbox;
 using TaskTracker.Middleware;
@@ -23,6 +24,9 @@ builder.Services.AddHostedService<OutboxPublisher>();
 var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+
+// Collect HTTP request metrics.
+app.UseHttpMetrics();
 
 if (app.Environment.IsDevelopment())
 {
@@ -58,5 +62,8 @@ app.MapGet("/health/ready", async (
         return Results.StatusCode(503);
     }
 });
+
+// Prometheus scrape endpoint.
+app.MapMetrics();
 
 app.Run();
