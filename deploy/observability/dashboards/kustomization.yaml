@@ -10,3 +10,10 @@ configMapGenerator:
     options:
       labels:
         grafana_dashboard: "1"
+
+  - name: tasktracker-postgresql-dashboard
+    files:
+      - postgresql.json
+    options:
+      labels:
+        grafana_dashboard: "1"

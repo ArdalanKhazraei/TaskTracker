@@ -166,6 +166,130 @@ The dashboard uses the Prometheus datasource provisioned by kube-prometheus-stac
 - The Grafana sidecar detects the new ConfigMap and reloads dashboard provisioning automatically. No Grafana restart is normally required.
 - Current API traffic includes Kubernetes health probes. Request rates and latency therefore primarily reflect `/health/live` and `/health/ready` until representative application traffic is generated.
 
+## PostgreSQL Metrics
+
+TaskTracker PostgreSQL is monitored using
+[`postgres-exporter`](https://github.com/prometheus-community/postgres_exporter)
+v0.20.1.
+
+### Architecture
+
+The exporter runs as a separate Kubernetes Deployment in the
+`tasktracker-netpol` namespace.
+
+- **Exporter:** `tasktracker-netpol-postgres-exporter`
+- **Metrics endpoint:** `/metrics`, TCP port `9187`
+- **Prometheus discovery:** ServiceMonitor
+- **Scrape interval:** 30 seconds
+- **Grafana dashboard:** `TaskTracker PostgreSQL`
+
+The exporter connects to the existing PostgreSQL Service
+`tasktracker-netpol-db:5432`. It does not modify the PostgreSQL
+Deployment or its persistent volume.
+
+### Database permissions and credentials
+
+The exporter uses a dedicated PostgreSQL login role named
+`postgres_exporter` with the `pg_monitor` predefined role.
+
+The role has the monitoring privileges required to collect PostgreSQL
+statistics without using the application's database credentials.
+
+Credentials are stored in the Kubernetes Secret
+`tasktracker-postgres-exporter-secret` in the `tasktracker-netpol`
+namespace:
+
+| Secret key | Purpose |
+|---|---|
+| `username` | PostgreSQL monitoring username |
+| `password` | PostgreSQL monitoring password |
+
+The exporter reads these credentials from mounted Secret files.
+Credentials must not be committed to source control.
+
+### Helm configuration
+
+Exporter configuration is maintained separately from the chart's
+default values in:
+
+`deploy/observability/postgres-exporter/values.yaml`
+
+Deploy or upgrade the exporter with:
+
+```bash
+helm upgrade tasktracker-netpol charts/tasktracker \
+  --namespace tasktracker-netpol \
+  --reuse-values \
+  -f deploy/observability/postgres-exporter/values.yaml
+```
+
+The `--reuse-values` option preserves the existing release
+configuration, including application image settings and existing PVC
+claims.
+
+### Network security
+
+When NetworkPolicies are enabled:
+
+- The exporter accepts metrics traffic from the `observability`
+  namespace on TCP port `9187`.
+- The exporter can reach PostgreSQL on TCP port `5432`.
+- DNS traffic is allowed for service discovery.
+- PostgreSQL accepts connections from the exporter in addition to
+  the existing application workloads.
+- The exporter does not require Kubernetes API access.
+
+### Validation
+
+Check exporter availability:
+
+```bash
+kubectl get pods -n tasktracker-netpol \
+  -l app=tasktracker-netpol-postgres-exporter
+```
+
+Check PostgreSQL connectivity and exporter metrics:
+
+```bash
+kubectl exec -n tasktracker-netpol \
+  deployment/tasktracker-netpol-postgres-exporter \
+  -- sh -c 'wget -qO- http://127.0.0.1:9187/metrics | grep "^pg_up"'
+```
+
+Expected result:
+
+```text
+pg_up 1
+```
+
+Check the Prometheus target at **Status → Targets**. The
+`tasktracker-netpol-postgres-exporter` target should be `UP`.
+
+### Grafana dashboard
+
+The `TaskTracker PostgreSQL` dashboard is provisioned from:
+
+`deploy/observability/dashboards/postgresql.json`
+
+It includes eight panels:
+
+1. PostgreSQL availability
+2. Active connections by database
+3. Transaction rate (commits and rollbacks)
+4. Database size
+5. Database cache hit ratio
+6. Current locks by database
+7. Deadlock rate
+8. Disk block read rate
+
+Dashboard provisioning uses the existing Grafana dashboard sidecar
+and the `grafana_dashboard=1` ConfigMap label.
+
+Both TaskTracker dashboards are version-controlled:
+
+- `TaskTracker API`
+- `TaskTracker PostgreSQL`
+
 ## Development security considerations
 
 Metrics Server uses --kubelet-insecure-tls because this

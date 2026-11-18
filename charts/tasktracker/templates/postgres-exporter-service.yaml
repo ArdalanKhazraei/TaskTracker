@@ -1,0 +1,19 @@
+{{- if and .Values.postgres.enabled .Values.postgresExporter.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tasktracker.fullname" . }}-postgres-exporter
+  labels:
+    {{- include "tasktracker.labels" . | nindent 4 }}
+    app: {{ include "tasktracker.fullname" . }}-postgres-exporter
+spec:
+  type: ClusterIP
+  ports:
+    - name: metrics
+      port: {{ .Values.postgresExporter.service.port }}
+      targetPort: metrics
+      protocol: TCP
+  selector:
+    app: {{ include "tasktracker.fullname" . }}-postgres-exporter
+{{- end }}

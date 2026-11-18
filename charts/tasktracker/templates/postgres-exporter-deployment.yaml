@@ -1,0 +1,77 @@
+
+{{- if and .Values.postgres.enabled .Values.postgresExporter.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tasktracker.fullname" . }}-postgres-exporter
+  labels:
+    {{- include "tasktracker.labels" . | nindent 4 }}
+    app: {{ include "tasktracker.fullname" . }}-postgres-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "tasktracker.fullname" . }}-postgres-exporter
+  template:
+    metadata:
+      labels:
+        app: {{ include "tasktracker.fullname" . }}-postgres-exporter
+    spec:
+      serviceAccountName: {{ include "tasktracker.fullname" . }}-postgres-exporter
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres-exporter
+          image: "{{ .Values.postgresExporter.image.repository }}:{{ .Values.postgresExporter.image.tag }}"
+          imagePullPolicy: {{ .Values.postgresExporter.image.pullPolicy }}
+          args:
+            - --web.listen-address=:9187
+          env:
+            - name: DATA_SOURCE_URI
+              value: {{ printf "%s:%v/%s?sslmode=%s" .Values.postgresExporter.database.host .Values.postgresExporter.database.port .Values.postgresExporter.database.name .Values.postgresExporter.database.sslmode | quote }}
+            - name: DATA_SOURCE_USER_FILE
+              value: {{ printf "/etc/postgres-exporter/credentials/%s" .Values.postgresExporter.database.usernameKey | quote }}
+            - name: DATA_SOURCE_PASS_FILE
+              value: {{ printf "/etc/postgres-exporter/credentials/%s" .Values.postgresExporter.database.passwordKey | quote }}
+          ports:
+            - name: metrics
+              containerPort: 9187
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            {{- toYaml .Values.postgresExporter.resources | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: credentials
+              mountPath: /etc/postgres-exporter/credentials
+              readOnly: true
+      volumes:
+        - name: credentials
+          secret:
+            secretName: {{ .Values.postgresExporter.database.existingSecret }}
+            defaultMode: 0440
+{{- end }}

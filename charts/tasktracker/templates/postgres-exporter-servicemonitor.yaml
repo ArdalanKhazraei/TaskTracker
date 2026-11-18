@@ -1,0 +1,22 @@
+{{- if and .Values.postgres.enabled .Values.postgresExporter.enabled .Values.postgresExporter.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "tasktracker.fullname" . }}-postgres-exporter
+  labels:
+    {{- include "tasktracker.labels" . | nindent 4 }}
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  selector:
+    matchLabels:
+      app: {{ include "tasktracker.fullname" . }}-postgres-exporter
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ .Values.postgresExporter.serviceMonitor.interval }}
+      scrapeTimeout: {{ .Values.postgresExporter.serviceMonitor.scrapeTimeout }}
+{{- end }}
