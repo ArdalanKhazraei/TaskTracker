@@ -106,6 +106,66 @@ Open:
 
     http://localhost:9090
 
+## Grafana dashboards
+
+Grafana dashboards are managed declaratively in Git and provisioned automatically through the Grafana Kubernetes sidecar.
+
+### TaskTracker API dashboard
+
+The TaskTracker API dashboard is stored at:
+
+`deploy/observability/dashboards/tasktracker-api.json`
+
+It is provisioned using a Kustomize ConfigMap generator:
+
+- `deploy/observability/dashboards/kustomization.yaml` generates a ConfigMap from the dashboard JSON.
+- The generated ConfigMap receives the label `grafana_dashboard: "1"`.
+- The Grafana dashboard sidecar watches ConfigMaps with this label across namespaces.
+- When a dashboard ConfigMap changes, the sidecar writes the JSON to Grafana's provisioning directory and triggers a dashboard reload.
+
+Apply or update the dashboard:
+
+```bash
+kubectl apply -k deploy/observability/dashboards
+```
+
+Verify the generated ConfigMap:
+
+```bash
+kubectl get configmaps -n observability \
+  -l grafana_dashboard=1
+```
+
+Verify dashboard provisioning:
+
+```bash
+kubectl logs monitoring-grafana-0 -n observability \
+  -c grafana-sc-dashboard --since=5m
+```
+
+The dashboard is available in Grafana under **Dashboards → TaskTracker API**.
+
+### Dashboard panels
+
+The dashboard currently includes:
+
+1. API availability based on the Prometheus `up` metric.
+2. HTTP request rate grouped by endpoint.
+3. Average HTTP response latency grouped by endpoint.
+4. P95 HTTP response latency grouped by endpoint.
+5. HTTP response rate grouped by status code.
+6. Total HTTP requests over the selected time range.
+
+The dashboard uses the Prometheus datasource provisioned by kube-prometheus-stack.
+
+### Operational notes
+
+- Dashboard definitions are version-controlled. Do not rely on manually created Grafana dashboards as the source of truth.
+- Dashboard changes should be made in the JSON file and applied using `kubectl apply -k`.
+- Kustomize generates a content hash in the ConfigMap name. Changes to the dashboard JSON therefore produce a new ConfigMap revision.
+- The Grafana sidecar detects the new ConfigMap and reloads dashboard provisioning automatically. No Grafana restart is normally required.
+- Current API traffic includes Kubernetes health probes. Request rates and latency therefore primarily reflect `/health/live` and `/health/ready` until representative application traffic is generated.
+
 ## Development security considerations
 
 Metrics Server uses --kubelet-insecure-tls because this
