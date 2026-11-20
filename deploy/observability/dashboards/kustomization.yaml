@@ -17,3 +17,10 @@ configMapGenerator:
     options:
       labels:
         grafana_dashboard: "1"
+
+  - name: tasktracker-rabbitmq-dashboard
+    files:
+      - rabbitmq.json
+    options:
+      labels:
+        grafana_dashboard: "1"

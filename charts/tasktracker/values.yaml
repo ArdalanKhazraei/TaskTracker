@@ -179,6 +179,12 @@ rabbitmq:
     type: ClusterIP
     port: 5672
     managementPort: 15672
+    metricsPort: 15692
+
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    scrapeTimeout: 10s
 
   headlessService:
     enabled: true

@@ -285,10 +285,101 @@ It includes eight panels:
 Dashboard provisioning uses the existing Grafana dashboard sidecar
 and the `grafana_dashboard=1` ConfigMap label.
 
-Both TaskTracker dashboards are version-controlled:
+All three TaskTracker dashboards are version-controlled:
 
 - `TaskTracker API`
 - `TaskTracker PostgreSQL`
+- `TaskTracker RabbitMQ`
+
+## RabbitMQ Metrics
+
+RabbitMQ exposes Prometheus metrics through its native `rabbitmq_prometheus` plugin on TCP port `15692`, using the `/metrics` endpoint.
+
+### Architecture
+
+- RabbitMQ exposes metrics on TCP port `15692`.
+- The Kubernetes Service exposes the metrics port.
+- A ServiceMonitor discovers RabbitMQ in the `tasktracker-netpol` namespace.
+- Prometheus scrapes the endpoint every 30 seconds.
+- Metrics are collected directly from RabbitMQ; no separate exporter is required.
+
+### Helm configuration
+
+RabbitMQ monitoring is configured in:
+
+`deploy/observability/rabbitmq/values.yaml`
+
+The configuration enables the ServiceMonitor and defines its scrape interval and timeout.
+
+The RabbitMQ Service and StatefulSet expose the metrics port through the Helm chart templates.
+
+### Network security
+
+When NetworkPolicies are enabled:
+
+- Prometheus in the `observability` namespace can scrape RabbitMQ on TCP port `15692`.
+- The API and Notifications workloads can connect to RabbitMQ on TCP port `5672`.
+- RabbitMQ egress remains restricted to DNS.
+
+### Validation
+
+Check RabbitMQ Pod and Service:
+
+```bash
+kubectl get pods,svc -n tasktracker-netpol \
+  -l app=tasktracker-netpol-rabbitmq
+```
+
+Check the metrics endpoint:
+
+```bash
+kubectl port-forward -n tasktracker-netpol \
+  pod/tasktracker-netpol-rabbitmq-0 15692:15692
+```
+
+In another terminal:
+
+```bash
+curl -sS http://127.0.0.1:15692/metrics | head
+```
+
+Check the Prometheus target under **Status → Targets**. The `tasktracker-netpol-rabbitmq` target should be `UP`.
+
+Important metrics include:
+
+- `rabbitmq_queue_messages`
+- `rabbitmq_queue_messages_ready`
+- `rabbitmq_queue_messages_unacked`
+- `rabbitmq_connections`
+- `rabbitmq_channels`
+- `rabbitmq_consumers`
+- `rabbitmq_global_messages_received_total`
+- `rabbitmq_global_messages_delivered_total`
+- `rabbitmq_global_messages_acknowledged_total`
+- `rabbitmq_process_resident_memory_bytes`
+- `rabbitmq_disk_space_available_bytes`
+
+### Grafana dashboard
+
+The `TaskTracker RabbitMQ` dashboard is provisioned from:
+
+`deploy/observability/dashboards/rabbitmq.json`
+
+It contains nine panels:
+
+1. Broker availability
+2. Queue depth
+3. Ready versus unacknowledged messages
+4. Message throughput
+5. Redelivered and dead-lettered message rates
+6. Connections, channels, consumers, and queues
+7. Memory usage and watermark
+8. Available disk space and watermark
+9. Broker alarms
+
+Dashboard provisioning uses the existing Grafana dashboard sidecar and the `grafana_dashboard=1` ConfigMap label.
+
+The dashboard was validated using an actual TaskTracker API request. RabbitMQ received and delivered the resulting outbox event, and the Notifications worker successfully processed and acknowledged it. Prometheus subsequently reported zero ready and unacknowledged messages.
 
 ## Development security considerations
 

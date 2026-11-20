@@ -226,6 +226,7 @@ spec:
     - Ingress
     - Egress
   ingress:
+    # Application clients: API and Notifications
     - from:
         - podSelector:
             matchLabels:
@@ -236,6 +237,15 @@ spec:
       ports:
         - protocol: TCP
           port: 5672
+
+    # Prometheus metrics scraping
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - protocol: TCP
+          port: 15692
   egress:
     - to:
         - namespaceSelector:

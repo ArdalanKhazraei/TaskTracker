@@ -1,0 +1,22 @@
+{{- if and .Values.rabbitmq.enabled .Values.rabbitmq.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "tasktracker.fullname" . }}-rabbitmq
+  labels:
+    {{- include "tasktracker.labels" . | nindent 4 }}
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  selector:
+    matchLabels:
+      {{- include "tasktracker.labels" . | nindent 6 }}
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ .Values.rabbitmq.serviceMonitor.interval }}
+      scrapeTimeout: {{ .Values.rabbitmq.serviceMonitor.scrapeTimeout }}
+{{- end }}

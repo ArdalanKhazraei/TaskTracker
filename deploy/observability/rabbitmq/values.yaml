@@ -1,0 +1,9 @@
+rabbitmq:
+  service:
+    metricsPort: 15692
+
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    scrapeTimeout: 10s
+    

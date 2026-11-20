@@ -48,6 +48,9 @@ spec:
             - name: management
               containerPort: 15672
               protocol: TCP
+            - name: metrics
+              containerPort: {{ .Values.rabbitmq.service.metricsPort }}
+              protocol: TCP
           env:
             - name: RABBITMQ_DEFAULT_USER
               valueFrom:

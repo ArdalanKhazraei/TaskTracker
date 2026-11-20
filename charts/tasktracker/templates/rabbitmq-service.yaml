@@ -17,6 +17,10 @@ spec:
       port: {{ .Values.rabbitmq.service.managementPort }}
       targetPort: 15672
       protocol: TCP
+    - name: metrics
+      port: {{ .Values.rabbitmq.service.metricsPort }}
+      targetPort: metrics
+      protocol: TCP
   selector:
     app: {{ include "tasktracker.fullname" . }}-rabbitmq
 {{- end }}
