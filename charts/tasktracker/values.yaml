@@ -11,7 +11,7 @@ api:
 
   image:
     repository: tasktracker-api
-    tag: "2.1"
+    tag: "2.3"
     pullPolicy: IfNotPresent
 
   service:
@@ -83,7 +83,7 @@ notifications:
 
   image:
     repository: tasktracker-notifications
-    tag: "2.5"
+    tag: "2.6"
     pullPolicy: IfNotPresent
 
   service:
