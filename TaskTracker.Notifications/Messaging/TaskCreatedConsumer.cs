@@ -1,9 +1,11 @@
 
 using System.Text.Json;
+using System.Diagnostics;
+using System.Text;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using TaskTracker.Contracts;
-using TaskTracker.Notifications;
+using TaskTracker.Contracts.Telemetry;
 
 namespace TaskTracker.Notifications.Messaging;
 
@@ -203,6 +205,30 @@ public sealed class TaskCreatedConsumer : BackgroundService
 
         consumer.ReceivedAsync += async (_, eventArgs) =>
         {
+            var headers = eventArgs.BasicProperties.Headers;
+
+            var traceParent = GetHeaderString(headers, "traceparent");
+            var traceState = GetHeaderString(headers, "tracestate");
+
+            var hasParentContext = ActivityContext.TryParse(
+                traceParent,
+                traceState,
+                isRemote: true,
+                out var parentContext);
+
+            using var processingActivity =
+                TaskTrackerActivitySource.Instance.StartActivity(
+                    "rabbitmq.process",
+                    ActivityKind.Consumer,
+                    hasParentContext ? parentContext : default);
+
+            processingActivity?.SetTag("messaging.system", "rabbitmq");
+            processingActivity?.SetTag("messaging.destination.name", queue);
+            processingActivity?.SetTag("messaging.operation.name", "process");
+            processingActivity?.SetTag(
+                "messaging.message.id",
+                eventArgs.BasicProperties.MessageId);
+
             var correlationId = eventArgs.BasicProperties.CorrelationId;
 
             using var logScope = _logger.BeginScope(
@@ -255,6 +281,10 @@ public sealed class TaskCreatedConsumer : BackgroundService
             }
             catch (JsonException exception)
             {
+                processingActivity?.SetStatus(
+                    ActivityStatusCode.Error,
+                    exception.Message);
+
                 _logger.LogError(
                     exception,
                     "Invalid TaskCreated message. Sending it to the dead-letter queue.");
@@ -284,12 +314,48 @@ public sealed class TaskCreatedConsumer : BackgroundService
                     return;
                 }
 
+                // Create a producer span for publishing the retry.
+                // Its parent is the current consumer span.
+                using var retryActivity =
+                    TaskTrackerActivitySource.Instance.StartActivity(
+                        "rabbitmq.publish.retry",
+                        ActivityKind.Producer);
+
+                retryActivity?.SetTag("messaging.system", "rabbitmq");
+                retryActivity?.SetTag("messaging.destination.name", retryQueue);
+                retryActivity?.SetTag("messaging.operation.name", "publish");
+                retryActivity?.SetTag(
+                    "messaging.message.id",
+                    eventArgs.BasicProperties.MessageId);
+
                 var updatedHeaders = eventArgs.BasicProperties.Headers is null
                     ? new Dictionary<string, object?>()
                     : new Dictionary<string, object?>(
                         eventArgs.BasicProperties.Headers);
 
                 updatedHeaders[RetryCountHeader] = retryCount + 1;
+
+                // Propagate the retry producer's context.
+                // Fall back to the current consumer context if no new span was created.
+                var retryTraceParent =
+                    retryActivity?.Id ?? processingActivity?.Id ?? traceParent;
+
+                var retryTraceState =
+                    retryActivity?.TraceStateString ??
+                    processingActivity?.TraceStateString ??
+                    traceState;
+
+                if (retryTraceParent is not null)
+                {
+                    updatedHeaders["traceparent"] =
+                        Encoding.UTF8.GetBytes(retryTraceParent);
+                }
+
+                if (retryTraceState is not null)
+                {
+                    updatedHeaders["tracestate"] =
+                        Encoding.UTF8.GetBytes(retryTraceState);
+                }
 
                 var retryProperties = new BasicProperties
                 {
@@ -349,6 +415,26 @@ public sealed class TaskCreatedConsumer : BackgroundService
         return _configuration[key]
             ?? throw new InvalidOperationException(
                 $"Missing required configuration: {key}");
+    }
+
+    private static string? GetHeaderString(
+        IDictionary<string, object?>? headers,
+        string name)
+    {
+        if (headers is null ||
+            !headers.TryGetValue(name, out var value))
+        {
+            return null;
+        }
+
+        return value switch
+        {
+            byte[] bytes => Encoding.UTF8.GetString(bytes),
+            ReadOnlyMemory<byte> memory =>
+                Encoding.UTF8.GetString(memory.Span),
+            string text => text,
+            _ => null
+        };
     }
 
     private static int GetRetryCount(

@@ -17,4 +17,8 @@ public sealed class OutboxMessage
     public string? LastError { get; set; }
 
     public string? CorrelationId { get; set; }
+
+    public string? TraceParent { get; set; }
+
+    public string? TraceState { get; set; }
 }

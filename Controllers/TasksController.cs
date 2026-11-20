@@ -5,6 +5,7 @@ using TaskTracker.Contracts;
 using TaskTracker.Data;
 using TaskTracker.Models;
 using System.Text.Json;
+using System.Diagnostics;
 using TaskTracker.Outbox;
 
 namespace TaskTracker.Controllers;
@@ -77,7 +78,9 @@ public class TasksController : ControllerBase
             Type = "TaskCreated",
             Payload = JsonSerializer.Serialize(notification),
             OccurredAtUtc = DateTime.UtcNow,
-            CorrelationId = HttpContext.TraceIdentifier
+            CorrelationId = HttpContext.TraceIdentifier,
+            TraceParent = Activity.Current?.Id,
+            TraceState = Activity.Current?.TraceStateString
         };
 
         _db.OutboxMessages.Add(outboxMessage);

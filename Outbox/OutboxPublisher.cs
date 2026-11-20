@@ -1,7 +1,9 @@
 using System.Text;
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 using TaskTracker.Data;
+using TaskTracker.Contracts.Telemetry;
 
 namespace TaskTracker.Outbox;
 
@@ -161,21 +163,57 @@ public sealed class OutboxPublisher : BackgroundService
         {
             try
             {
+                // Recover the originating HTTP request's trace context.
+                var hasParentContext = ActivityContext.TryParse(
+                    message.TraceParent,
+                    message.TraceState,
+                    isRemote: true,
+                    out var parentContext);
+
+                // Create a producer span linked to the originating request.
+                using var publishActivity =
+                    TaskTrackerActivitySource.Instance.StartActivity(
+                        "rabbitmq.publish",
+                        ActivityKind.Producer,
+                        hasParentContext ? parentContext : default);
+
+                publishActivity?.SetTag("messaging.system", "rabbitmq");
+                publishActivity?.SetTag("messaging.destination.name", exchange);
+                publishActivity?.SetTag("messaging.operation.name", "publish");
+                publishActivity?.SetTag("messaging.message.id", message.Id.ToString("N"));
+
                 var body = Encoding.UTF8.GetBytes(message.Payload);
+
+                // Prefer the producer span's context. If it wasn't sampled,
+                // preserve the original request context instead.
+                var traceParent =
+                    publishActivity?.Id ??
+                    (hasParentContext ? message.TraceParent : null);
+
+                var traceState =
+                    publishActivity?.TraceStateString ??
+                    (hasParentContext ? message.TraceState : null);
+
+                var headers = new Dictionary<string, object?>();
+
+                if (traceParent is not null)
+                {
+                    headers["traceparent"] = Encoding.UTF8.GetBytes(traceParent);
+                }
+
+                if (traceState is not null)
+                {
+                    headers["tracestate"] = Encoding.UTF8.GetBytes(traceState);
+                }
 
                 var properties = new BasicProperties
                 {
                     ContentType = "application/json",
                     DeliveryMode = DeliveryModes.Persistent,
-
-                    // Stable identity: retries of this outbox record
-                    // always publish the same event ID.
                     MessageId = message.Id.ToString("N"),
-
                     Type = message.Type,
-
-                    // Transport metadata: links this event to its originating HTTP request.
-                    CorrelationId = message.CorrelationId
+                    CorrelationId = message.CorrelationId,
+                    Headers = headers
                 };
 
                 // Wait for RabbitMQ's publisher confirmation.

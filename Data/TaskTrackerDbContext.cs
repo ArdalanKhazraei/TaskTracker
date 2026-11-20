@@ -38,6 +38,12 @@ public class TaskTrackerDbContext : DbContext
             entity.Property(message => message.CorrelationId)
                 .HasMaxLength(128);
 
+            entity.Property(message => message.TraceParent)
+                .HasMaxLength(256);
+
+            entity.Property(message => message.TraceState)
+                .HasMaxLength(512);
+
             entity.HasIndex(message => new
             {
                 message.ProcessedAtUtc,
