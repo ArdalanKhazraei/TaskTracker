@@ -1,9 +1,28 @@
 
 using Npgsql;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using System.Diagnostics;
 using TaskTracker.Notifications;
 using TaskTracker.Notifications.Messaging;
+using TaskTracker.Contracts.Telemetry;
+
+Activity.DefaultIdFormat = ActivityIdFormat.W3C;
+Activity.ForceDefaultIdFormat = true;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services
+    .AddOpenTelemetry()
+    .ConfigureResource(resource => resource
+        .AddService(
+            serviceName: "tasktracker-notifications",
+            serviceVersion: "1.0.0"))
+    .WithTracing(tracing => tracing
+        .AddSource(TaskTrackerActivitySource.Name)
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddConsoleExporter());
 
 builder.Services.AddHostedService<TaskCreatedConsumer>();
 

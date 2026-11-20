@@ -1,13 +1,32 @@
 
 using Microsoft.EntityFrameworkCore;
 using Prometheus;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using System.Diagnostics;
 using TaskTracker.Data;
 using TaskTracker.Outbox;
 using TaskTracker.Middleware;
+using TaskTracker.Contracts.Telemetry;
+
+Activity.DefaultIdFormat = ActivityIdFormat.W3C;
+Activity.ForceDefaultIdFormat = true;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+
+builder.Services
+    .AddOpenTelemetry()
+    .ConfigureResource(resource => resource
+        .AddService(
+            serviceName: "tasktracker-api",
+            serviceVersion: "1.0.0"))
+    .WithTracing(tracing => tracing
+        .AddSource(TaskTrackerActivitySource.Name)
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddConsoleExporter());
 
 builder.Services.AddOpenApi();
 
