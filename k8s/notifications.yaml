@@ -28,7 +28,7 @@ spec:
 
       containers:
         - name: notifications
-          image: tasktracker-notifications:2.6
+          image: tasktracker-notifications:2.8
           imagePullPolicy: IfNotPresent
 
           ports:

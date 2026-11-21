@@ -1,0 +1,49 @@
+replicas: 1
+
+tempo:
+  reportingEnabled: false
+  retention: 72h
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+  storage:
+    trace:
+      backend: local
+      wal:
+        path: /var/tempo/wal
+      local:
+        path: /var/tempo/traces
+
+  receivers:
+    jaeger:
+      protocols:
+        grpc:
+          endpoint: ""
+        thrift_binary:
+          endpoint: ""
+        thrift_compact:
+          endpoint: ""
+        thrift_http:
+          endpoint: ""
+    otlp:
+      protocols:
+        grpc:
+          endpoint: "0.0.0.0:4317"
+        http:
+          endpoint: "0.0.0.0:4318"
+
+persistence:
+  enabled: true
+  storageClassName: standard
+  accessModes:
+    - ReadWriteOnce
+  size: 10Gi
+
+serviceMonitor:
+  enabled: false

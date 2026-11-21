@@ -119,6 +119,36 @@ spec:
         - protocol: TCP
           port: 5672
   {{- end }}
+{{- if and .Values.api.enabled .Values.notifications.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "tasktracker.fullname" . }}-allow-tempo-otlp
+  labels:
+    {{- include "tasktracker.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - {{ include "tasktracker.fullname" . }}-api
+          - {{ include "tasktracker.fullname" . }}-notifications
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: tempo
+      ports:
+        - protocol: TCP
+          port: 4317
+{{- end }}
 ---
 {{- if .Values.postgres.enabled }}
 apiVersion: networking.k8s.io/v1

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Prometheus;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using OpenTelemetry.Exporter;
 using System.Diagnostics;
 using TaskTracker.Data;
 using TaskTracker.Outbox;
@@ -26,6 +27,12 @@ builder.Services
         .AddSource(TaskTrackerActivitySource.Name)
         .AddAspNetCoreInstrumentation()
         .AddHttpClientInstrumentation()
+        .AddOtlpExporter(options =>
+        {
+            options.Endpoint = new Uri(
+                "http://tempo.observability.svc.cluster.local:4317");
+            options.Protocol = OtlpExportProtocol.Grpc;
+        })
         .AddConsoleExporter());
 
 builder.Services.AddOpenApi();
