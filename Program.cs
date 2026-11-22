@@ -94,6 +94,16 @@ app.MapGet("/health/ready", async (
     }
 });
 
+// TEMPORARY: used to verify the Prometheus HTTP 5xx alert.
+app.MapGet("/diagnostics/failure-injection", (HttpRequest request) =>
+{
+    if (request.Headers["X-Test-Failure"] != "tasktracker-5xx-test")
+        return Results.NotFound();
+
+    throw new InvalidOperationException(
+        "Temporary HTTP 500 failure-injection test.");
+});
+
 // Prometheus scrape endpoint.
 app.MapMetrics();
 
