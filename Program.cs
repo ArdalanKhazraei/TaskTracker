@@ -17,6 +17,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
+builder.Services.AddProblemDetails();
+
 builder.Services
     .AddOpenTelemetry()
     .ConfigureResource(resource => resource
@@ -51,8 +53,11 @@ var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 
-// Collect HTTP request metrics.
+// Collect HTTP request metrics, including handled exceptions.
 app.UseHttpMetrics();
+
+// Convert unhandled exceptions into HTTP 500 responses.
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {

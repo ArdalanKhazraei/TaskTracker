@@ -1,0 +1,87 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tasktracker-alerts
+  namespace: observability
+  labels:
+    release: monitoring
+    app.kubernetes.io/name: tasktracker
+spec:
+  groups:
+    - name: tasktracker-api
+      rules:
+        - alert: TaskTrackerAPIDown
+          expr: |
+            (
+              up{
+                namespace="tasktracker-netpol",
+                service="tasktracker-netpol-api"
+              } == 0
+            )
+            or
+            absent(
+              up{
+                namespace="tasktracker-netpol",
+                service="tasktracker-netpol-api"
+              }
+            )
+          for: 2m
+          labels:
+            severity: critical
+            service: tasktracker-api
+          annotations:
+            summary: TaskTracker API is unavailable
+            description: Prometheus cannot scrape the TaskTracker API for more than 2 minutes.
+
+        - alert: TaskTrackerAPIHigh5xxRate
+          expr: |
+            (
+              sum(rate(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                service="tasktracker-netpol-api",
+                code=~"5..",
+                exported_endpoint!~"/health/.*|/metrics"
+              }[5m]))
+              /
+              clamp_min(
+                sum(rate(http_requests_received_total{
+                  namespace="tasktracker-netpol",
+                  service="tasktracker-netpol-api",
+                  exported_endpoint!~"/health/.*|/metrics"
+                }[5m])),
+                0.001
+              )
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+            service: tasktracker-api
+          annotations:
+            summary: TaskTracker API has an elevated HTTP 5xx rate
+            description: More than 5% of application HTTP requests are returning 5xx responses.
+
+        - alert: TaskTrackerAPIHighLatency
+          expr: |
+            (
+              sum(rate(http_request_duration_seconds_sum{
+                namespace="tasktracker-netpol",
+                service="tasktracker-netpol-api",
+                exported_endpoint!~"/health/.*|/metrics"
+              }[5m]))
+              /
+              clamp_min(
+                sum(rate(http_request_duration_seconds_count{
+                  namespace="tasktracker-netpol",
+                  service="tasktracker-netpol-api",
+                  exported_endpoint!~"/health/.*|/metrics"
+                }[5m])),
+                0.001
+              )
+            ) > 1
+          for: 5m
+          labels:
+            severity: warning
+            service: tasktracker-api
+          annotations:
+            summary: TaskTracker API response latency is elevated
+            description: Average application HTTP response latency exceeds 1 second over 5 minutes.
