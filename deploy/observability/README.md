@@ -602,6 +602,57 @@ and confirmed as loaded and healthy in Prometheus. Both
 five-minute and seven-day recording rules evaluated without
 errors.
 
+#### Multi-window, multi-burn-rate alerting
+
+The `tasktracker-sli` group also contains multi-window, multi-burn-rate alerts for API availability and latency.
+
+A burn rate expresses how quickly an SLO error budget is being consumed:
+
+`burn rate = observed error ratio / allowed error ratio`
+
+The configured error-budget fractions are:
+
+- Availability: `0.005` (0.5%).
+- Latency: `0.05` (5%).
+
+Eight additional recording rules calculate burn rates for four measurement windows (`1h`, `5m`, `6h`, and `30m`) for each SLI.
+
+**Alert conditions**
+
+| Alert | Long window | Short window | Burn-rate threshold | Severity | `for` |
+|---|---:|---:|---:|---|---:|
+| `TaskTrackerAPIAvailabilityFastBurn` | 1h | 5m | 14.4x | Critical | 2m |
+| `TaskTrackerAPIAvailabilitySustainedBurn` | 6h | 30m | 6x | Warning | 5m |
+| `TaskTrackerAPILatencyFastBurn` | 1h | 5m | 14.4x | Critical | 2m |
+| `TaskTrackerAPILatencySustainedBurn` | 6h | 30m | 6x | Warning | 5m |
+
+Both the long-window and short-window burn rates must exceed the corresponding threshold. This helps distinguish rapid or sustained error-budget consumption from short-lived fluctuations.
+
+**Request-volume gates**
+
+To reduce noise from small request samples, each alert also requires a minimum number of eligible API requests:
+
+- Fast-burn alerts: at least 10 requests in 5 minutes.
+- Sustained-burn alerts: at least 30 requests in 30 minutes.
+
+These are initial operational thresholds and may need adjustment as representative workload traffic is observed.
+
+**Low-traffic considerations**
+
+Burn-rate measurements are undefined when there is no usable request traffic in the measurement window. Prometheus may return `NaN` or no result in this situation.
+
+The availability burn-rate recording rules treat an absent HTTP 5xx numerator as zero when a request-rate denominator exists. This correctly represents traffic with no observed 5xx responses without treating a window with no traffic as zero burn.
+
+The request-volume gates can delay or suppress burn-rate alerts for low-volume services. They do not prove that an idle API is available. A separate synthetic availability check would be needed to monitor service availability independently of incoming business traffic.
+
+**Validation**
+
+The four alerts and eight burn-rate recording rules were validated with `promtool check rules`, accepted by the Kubernetes API through server-side dry-run, and applied to the cluster.
+
+Prometheus subsequently loaded and evaluated all four alerts successfully. At validation time, all four had `health: ok`, no evaluation errors, and an inactive state under the observed workload.
+
+This verifies rule loading and evaluation; a firing-and-recovery lifecycle test for these specific burn-rate alerts has not been performed.
+
 ### HTTP 5xx response semantics
 
 The TaskTracker API uses different HTTP status codes for different failure conditions:

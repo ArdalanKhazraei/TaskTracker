@@ -444,3 +444,266 @@ spec:
                 exported_endpoint=~"api/Tasks(/.*)?"
               }[7d]))
             )
+
+        # Availability burn-rate recording rules
+        - record: tasktracker:api_availability_burn_rate:1h
+          expr: |
+            (
+              (
+                sum(rate(http_requests_received_total{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?",
+                  code=~"5.."
+                }[1h]))
+                or vector(0)
+              )
+              /
+              sum(rate(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[1h]))
+            ) / 0.005
+
+        - record: tasktracker:api_availability_burn_rate:5m
+          expr: |
+            (
+              (
+                sum(rate(http_requests_received_total{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?",
+                  code=~"5.."
+                }[5m]))
+                or vector(0)
+              )
+              /
+              sum(rate(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[5m]))
+            ) / 0.005
+
+        - record: tasktracker:api_availability_burn_rate:6h
+          expr: |
+            (
+              (
+                sum(rate(http_requests_received_total{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?",
+                  code=~"5.."
+                }[6h]))
+                or vector(0)
+              )
+              /
+              sum(rate(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[6h]))
+            ) / 0.005
+
+        - record: tasktracker:api_availability_burn_rate:30m
+          expr: |
+            (
+              (
+                sum(rate(http_requests_received_total{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?",
+                  code=~"5.."
+                }[30m]))
+                or vector(0)
+              )
+              /
+              sum(rate(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[30m]))
+            ) / 0.005
+
+        # Latency burn-rate recording rules
+        - record: tasktracker:api_latency_burn_rate:1h
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(http_request_duration_seconds_bucket{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?",
+                  le="0.512"
+                }[1h]))
+                /
+                sum(rate(http_request_duration_seconds_count{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?"
+                }[1h]))
+              )
+            ) / 0.05
+
+        - record: tasktracker:api_latency_burn_rate:5m
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(http_request_duration_seconds_bucket{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?",
+                  le="0.512"
+                }[5m]))
+                /
+                sum(rate(http_request_duration_seconds_count{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?"
+                }[5m]))
+              )
+            ) / 0.05
+
+        - record: tasktracker:api_latency_burn_rate:6h
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(http_request_duration_seconds_bucket{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?",
+                  le="0.512"
+                }[6h]))
+                /
+                sum(rate(http_request_duration_seconds_count{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?"
+                }[6h]))
+              )
+            ) / 0.05
+
+        - record: tasktracker:api_latency_burn_rate:30m
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(http_request_duration_seconds_bucket{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?",
+                  le="0.512"
+                }[30m]))
+                /
+                sum(rate(http_request_duration_seconds_count{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-api",
+                  exported_endpoint=~"api/Tasks(/.*)?"
+                }[30m]))
+              )
+            ) / 0.05
+
+        # Multi-window, multi-burn-rate alerts
+        - alert: TaskTrackerAPIAvailabilityFastBurn
+          expr: |
+            (
+              tasktracker:api_availability_burn_rate:1h > 14.4
+            )
+            and
+            (
+              tasktracker:api_availability_burn_rate:5m > 14.4
+            )
+            and
+            (
+              sum(increase(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[5m])) >= 10
+            )
+          for: 2m
+          labels:
+            severity: critical
+            service: tasktracker-api
+          annotations:
+            summary: TaskTracker API availability error budget is burning rapidly
+            description: Availability error budget burn rate has exceeded 14.4x over both 1 hour and 5 minutes, with at least 10 eligible requests in 5 minutes.
+
+        - alert: TaskTrackerAPIAvailabilitySustainedBurn
+          expr: |
+            (
+              tasktracker:api_availability_burn_rate:6h > 6
+            )
+            and
+            (
+              tasktracker:api_availability_burn_rate:30m > 6
+            )
+            and
+            (
+              sum(increase(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[30m])) >= 30
+            )
+          for: 5m
+          labels:
+            severity: warning
+            service: tasktracker-api
+          annotations:
+            summary: TaskTracker API availability error budget is burning steadily
+            description: Availability error budget burn rate has exceeded 6x over both 6 hours and 30 minutes, with at least 30 eligible requests in 30 minutes.
+
+        - alert: TaskTrackerAPILatencyFastBurn
+          expr: |
+            (
+              tasktracker:api_latency_burn_rate:1h > 14.4
+            )
+            and
+            (
+              tasktracker:api_latency_burn_rate:5m > 14.4
+            )
+            and
+            (
+              sum(increase(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[5m])) >= 10
+            )
+          for: 2m
+          labels:
+            severity: critical
+            service: tasktracker-api
+          annotations:
+            summary: TaskTracker API latency error budget is burning rapidly
+            description: Latency error budget burn rate has exceeded 14.4x over both 1 hour and 5 minutes, with at least 10 eligible requests in 5 minutes.
+
+        - alert: TaskTrackerAPILatencySustainedBurn
+          expr: |
+            (
+              tasktracker:api_latency_burn_rate:6h > 6
+            )
+            and
+            (
+              tasktracker:api_latency_burn_rate:30m > 6
+            )
+            and
+            (
+              sum(increase(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[30m])) >= 30
+            )
+          for: 5m
+          labels:
+            severity: warning
+            service: tasktracker-api
+          annotations:
+            summary: TaskTracker API latency error budget is burning steadily
+            description: Latency error budget burn rate has exceeded 6x over both 6 hours and 30 minutes, with at least 30 eligible requests in 30 minutes.
