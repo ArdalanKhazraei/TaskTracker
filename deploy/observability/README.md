@@ -381,6 +381,34 @@ Dashboard provisioning uses the existing Grafana dashboard sidecar and the `graf
 
 The dashboard was validated using an actual TaskTracker API request. RabbitMQ received and delivered the resulting outbox event, and the Notifications worker successfully processed and acknowledged it. Prometheus subsequently reported zero ready and unacknowledged messages.
 
+## Alerting and notification delivery
+
+Prometheus alert rules are maintained in:
+
+`deploy/observability/kube-prometheus-stack/rules/tasktracker-alerts.yaml`
+
+The current TaskTracker API alerts cover:
+
+- API availability
+- HTTP 5xx error rate
+- Average HTTP response latency
+
+The alert rules are managed through the Prometheus Operator using
+`PrometheusRule` resources.
+
+### HTTP 5xx response semantics
+
+The TaskTracker API uses different HTTP status codes for different failure conditions:
+
+- **500 Internal Server Error:** An unhandled application exception. The ASP.NET Core exception handler converts unhandled exceptions into HTTP 500 responses.
+- **503 Service Unavailable:** The API readiness endpoint (`/health/ready`) returns 503 when it cannot establish database connectivity. This is intentional: the application should not be considered ready when its database dependency is unavailable.
+
+During HTTP 5xx alert testing, HTTP 503 responses were also observed where HTTP 500 responses had initially been expected.
+
+The observed 503 responses and the intentional readiness behavior should not be assumed to have the same cause. The exact origin of every 503 observed during failure injection was not established.
+
+The Prometheus HTTP 5xx alert matches all 5xx status codes (`code=~"5.."`) on application endpoints, while excluding `/health/...` and `/metrics`. Consequently, application endpoint responses with status 500 or 503 are counted, but readiness-probe 503 responses are excluded.
+
 ## Development security considerations
 
 Metrics Server uses --kubelet-insecure-tls because this
