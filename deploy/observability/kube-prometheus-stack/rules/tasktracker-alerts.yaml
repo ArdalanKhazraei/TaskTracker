@@ -373,3 +373,74 @@ spec:
           annotations:
             summary: TaskTracker container CPU usage is high
             description: Container CPU usage has exceeded 80% of its configured limit for more than 10 minutes.
+
+    - name: tasktracker-sli
+      interval: 30s
+      rules:
+        - record: tasktracker:api_availability_ratio
+          expr: |
+            (
+              sum(rate(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?",
+                code!~"5.."
+              }[5m]))
+              /
+              sum(rate(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[5m]))
+            )
+
+        - record: tasktracker:api_latency_within_512ms_ratio
+          expr: |
+            (
+              sum(rate(http_request_duration_seconds_bucket{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?",
+                le="0.512"
+              }[5m]))
+              /
+              sum(rate(http_request_duration_seconds_count{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[5m]))
+            )
+
+        - record: tasktracker:api_availability_ratio:7d
+          expr: |
+            (
+              sum(increase(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?",
+                code!~"5.."
+              }[7d]))
+              /
+              sum(increase(http_requests_received_total{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[7d]))
+            )
+
+        - record: tasktracker:api_latency_within_512ms_ratio:7d
+          expr: |
+            (
+              sum(increase(http_request_duration_seconds_bucket{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?",
+                le="0.512"
+              }[7d]))
+              /
+              sum(increase(http_request_duration_seconds_count{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-api",
+                exported_endpoint=~"api/Tasks(/.*)?"
+              }[7d]))
+            )

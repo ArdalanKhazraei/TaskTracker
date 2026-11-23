@@ -494,6 +494,114 @@ The rules were validated using `promtool check rules` and
 confirmed as loaded and healthy in Prometheus. All six alerts
 initially evaluated as inactive with no evaluation errors.
 
+### API service-level indicators and objectives (SLI/SLO)
+
+The TaskTracker API is monitored using request-based Service-Level
+Indicators (SLIs) and rolling seven-day Service-Level Objectives
+(SLOs).
+
+The SLIs cover the business API endpoints:
+
+- `GET /api/tasks`
+- `GET /api/tasks/{id}`
+- `POST /api/tasks`
+- `PUT /api/tasks/{id}`
+- `DELETE /api/tasks/{id}`
+
+Health endpoints and the Prometheus metrics endpoint are excluded
+from these calculations.
+
+#### SLI definitions
+
+**Availability SLI**
+
+The availability SLI measures the proportion of eligible API
+requests that do not return an HTTP 5xx response.
+
+HTTP 2xx and 4xx responses are considered available responses.
+HTTP 5xx responses count against availability.
+
+**Latency SLI**
+
+The latency SLI measures the proportion of eligible API requests
+completed within 512 milliseconds.
+
+The Prometheus HTTP request duration histogram provides the
+`le="0.512"` bucket used by this calculation.
+
+Both SLIs are calculated as request ratios rather than uptime
+percentages based on elapsed time.
+
+#### SLO targets and error budgets
+
+The following rolling seven-day objectives are defined:
+
+| SLO | Target | Error budget |
+|---|---:|---:|
+| API availability | 99.5% | 0.5% of eligible requests may return HTTP 5xx |
+| API latency | 95% within 512 ms | 5% of eligible requests may exceed 512 ms |
+
+For example, with 100,000 eligible requests during a measurement
+window:
+
+- Availability permits up to 500 HTTP 5xx responses.
+- Latency permits up to 5,000 requests exceeding 512 ms.
+
+These are request-based error budgets, not downtime allowances.
+
+#### Prometheus recording rules
+
+The recording rules are maintained in:
+
+`deploy/observability/kube-prometheus-stack/rules/tasktracker-alerts.yaml`
+
+The `tasktracker-sli` group contains four recording rules:
+
+| Recording rule | Measurement window | Purpose |
+|---|---|---|
+| `tasktracker:api_availability_ratio` | 5 minutes | Short-term availability indicator |
+| `tasktracker:api_latency_within_512ms_ratio` | 5 minutes | Short-term latency indicator |
+| `tasktracker:api_availability_ratio:7d` | 7 days | Rolling availability SLO measurement |
+| `tasktracker:api_latency_within_512ms_ratio:7d` | 7 days | Rolling latency SLO measurement |
+
+The five-minute indicators help inspect recent API behavior.
+The seven-day indicators are used to evaluate the agreed SLO
+targets.
+
+The ratios are recorded as values between 0 and 1. For example,
+`0.995` represents 99.5%.
+
+When there is no eligible request traffic in a measurement
+window, the corresponding ratio is undefined. Prometheus may
+return `NaN` or no result, depending on the available time
+series. This should not be interpreted as zero availability
+or zero latency compliance.
+
+#### Retention and measurement warm-up
+
+Prometheus retention is configured for 14 days, with a TSDB
+retention-size limit of 4 GB.
+
+The retention period provides room for the seven-day SLO
+measurement window and additional historical data. The size
+limit may cause earlier deletion if storage usage reaches the
+configured limit.
+
+A complete seven-day measurement requires seven full days of
+retained telemetry. During initial deployment, the seven-day
+PromQL `increase()` calculations can return values based on
+less than seven days of available samples.
+
+Consequently, initial seven-day recording-rule values must be
+treated as provisional until a complete measurement window
+has accumulated. They must not be presented as a full
+seven-day SLO result during this warm-up period.
+
+The recording rules were validated with `promtool check rules`
+and confirmed as loaded and healthy in Prometheus. Both
+five-minute and seven-day recording rules evaluated without
+errors.
+
 ### HTTP 5xx response semantics
 
 The TaskTracker API uses different HTTP status codes for different failure conditions:
