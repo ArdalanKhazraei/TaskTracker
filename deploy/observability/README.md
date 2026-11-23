@@ -451,6 +451,49 @@ The rules were validated using `promtool check rules` and confirmed
 as loaded and healthy in Prometheus. All five alerts initially
 evaluated as inactive with no evaluation errors.
 
+### Kubernetes workload alerts
+
+Kubernetes workload health and container resource pressure are
+monitored through kube-state-metrics and cAdvisor metrics in the
+`tasktracker-netpol` namespace.
+
+The following Prometheus alerts are configured:
+
+| Alert | Condition | Severity |
+|---|---|---|
+| `TaskTrackerContainerRestarting` | A TaskTracker container has restarted during the last 10 minutes | warning |
+| `TaskTrackerContainerCrashLooping` | A TaskTracker container remains in `CrashLoopBackOff` for 2 minutes | critical |
+| `TaskTrackerDeploymentUnavailable` | A Deployment has fewer available replicas than desired for 5 minutes | critical |
+| `TaskTrackerRabbitMQStatefulSetUnavailable` | RabbitMQ has fewer ready StatefulSet replicas than desired for 5 minutes | critical |
+| `TaskTrackerContainerMemoryHigh` | Container memory working set exceeds 85% of its configured limit for 5 minutes | warning |
+| `TaskTrackerContainerCPUHigh` | Container CPU usage exceeds 80% of its configured limit for 10 minutes | warning |
+
+The restart and CrashLoopBackOff alerts cover the API,
+PostgreSQL, Notifications worker, PostgreSQL exporter, and
+RabbitMQ containers. Deployment availability is monitored for
+the TaskTracker Deployments, while RabbitMQ availability is
+monitored separately through its StatefulSet metrics.
+
+CPU and memory percentage alerts cover containers with
+configured resource limits: the API, Notifications worker,
+PostgreSQL exporter, and RabbitMQ. PostgreSQL currently has no
+configured CPU or memory limits, so it is excluded from these
+percentage-based resource alerts. It remains covered by the
+workload health alerts.
+
+CPU usage is calculated using the rate of
+`container_cpu_usage_seconds_total` over 5 minutes. Memory
+usage uses `container_memory_working_set_bytes`. Both are
+compared with the corresponding Kubernetes container resource
+limits.
+
+The resource thresholds are initial operational thresholds
+and may need adjustment as workload behavior is observed.
+
+The rules were validated using `promtool check rules` and
+confirmed as loaded and healthy in Prometheus. All six alerts
+initially evaluated as inactive with no evaluation errors.
+
 ### HTTP 5xx response semantics
 
 The TaskTracker API uses different HTTP status codes for different failure conditions:

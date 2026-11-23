@@ -250,3 +250,126 @@ spec:
           annotations:
             summary: RabbitMQ unacknowledged message count is high
             description: More than 100 delivered messages remain unacknowledged for over 5 minutes.
+
+    - name: tasktracker-kubernetes
+      rules:
+        - alert: TaskTrackerContainerRestarting
+          expr: |
+            increase(
+              kube_pod_container_status_restarts_total{
+                namespace="tasktracker-netpol",
+                pod=~"tasktracker-netpol-(api|db|notifications|postgres-exporter).*|tasktracker-netpol-rabbitmq-.*"
+              }[10m]
+            ) > 0
+          for: 1m
+          labels:
+            severity: warning
+            service: tasktracker-kubernetes
+          annotations:
+            summary: TaskTracker container has restarted
+            description: A TaskTracker container has restarted during the last 10 minutes.
+
+        - alert: TaskTrackerContainerCrashLooping
+          expr: |
+            kube_pod_container_status_waiting_reason{
+              namespace="tasktracker-netpol",
+              pod=~"tasktracker-netpol-(api|db|notifications|postgres-exporter).*|tasktracker-netpol-rabbitmq-.*",
+              reason="CrashLoopBackOff"
+            } == 1
+          for: 2m
+          labels:
+            severity: critical
+            service: tasktracker-kubernetes
+          annotations:
+            summary: TaskTracker container is crash looping
+            description: A TaskTracker container has remained in CrashLoopBackOff for more than 2 minutes.
+
+        - alert: TaskTrackerDeploymentUnavailable
+          expr: |
+            kube_deployment_status_replicas_available{
+              namespace="tasktracker-netpol"
+            }
+            <
+            on(namespace, deployment)
+            kube_deployment_spec_replicas{
+              namespace="tasktracker-netpol"
+            }
+          for: 5m
+          labels:
+            severity: critical
+            service: tasktracker-kubernetes
+          annotations:
+            summary: TaskTracker deployment has unavailable replicas
+            description: A TaskTracker deployment has fewer available replicas than desired for more than 5 minutes.
+
+        - alert: TaskTrackerRabbitMQStatefulSetUnavailable
+          expr: |
+            kube_statefulset_status_replicas_ready{
+              namespace="tasktracker-netpol",
+              statefulset="tasktracker-netpol-rabbitmq"
+            }
+            <
+            on(namespace, statefulset)
+            kube_statefulset_replicas{
+              namespace="tasktracker-netpol",
+              statefulset="tasktracker-netpol-rabbitmq"
+            }
+          for: 5m
+          labels:
+            severity: critical
+            service: tasktracker-rabbitmq
+          annotations:
+            summary: RabbitMQ StatefulSet has unavailable replicas
+            description: RabbitMQ has fewer ready StatefulSet replicas than desired for more than 5 minutes.
+
+        - alert: TaskTrackerContainerMemoryHigh
+          expr: |
+            (
+              100 *
+              container_memory_working_set_bytes{
+                namespace="tasktracker-netpol",
+                container!="",
+                pod=~"tasktracker-netpol-(api|notifications|postgres-exporter).*|tasktracker-netpol-rabbitmq-.*"
+              }
+              /
+              on(namespace, pod, container)
+              kube_pod_container_resource_limits{
+                namespace="tasktracker-netpol",
+                resource="memory",
+                unit="byte"
+              }
+            ) > 85
+          for: 5m
+          labels:
+            severity: warning
+            service: tasktracker-kubernetes
+          annotations:
+            summary: TaskTracker container memory usage is high
+            description: Container memory working set has exceeded 85% of its configured limit for more than 5 minutes.
+
+        - alert: TaskTrackerContainerCPUHigh
+          expr: |
+            (
+              100 *
+              rate(
+                container_cpu_usage_seconds_total{
+                  namespace="tasktracker-netpol",
+                  container!="",
+                  pod=~"tasktracker-netpol-(api|notifications|postgres-exporter).*|tasktracker-netpol-rabbitmq-.*"
+                }[5m]
+              )
+              /
+              on(namespace, pod, container)
+              kube_pod_container_resource_limits{
+                namespace="tasktracker-netpol",
+                resource="cpu",
+                unit="core"
+              }
+            ) > 80
+          for: 10m
+          labels:
+            severity: warning
+            service: tasktracker-kubernetes
+          annotations:
+            summary: TaskTracker container CPU usage is high
+            description: Container CPU usage has exceeded 80% of its configured limit for more than 10 minutes.
