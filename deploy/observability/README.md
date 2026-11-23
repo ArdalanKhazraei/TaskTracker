@@ -409,6 +409,33 @@ The observed 503 responses and the intentional readiness behavior should not be 
 
 The Prometheus HTTP 5xx alert matches all 5xx status codes (`code=~"5.."`) on application endpoints, while excluding `/health/...` and `/metrics`. Consequently, application endpoint responses with status 500 or 503 are counted, but readiness-probe 503 responses are excluded.
 
+### Alertmanager webhook receiver
+
+Alertmanager sends notifications to a dedicated ASP.NET Core service:
+
+- **Deployment:** `tasktracker-alert-receiver`
+- **Namespace:** `observability`
+- **Service:** `tasktracker-alert-receiver`
+- **Endpoint:** `/api/alerts`
+- **Port:** TCP `8080`
+- **Service type:** ClusterIP
+
+The receiver is a separate application from the TaskTracker API and
+the business Notifications worker. It accepts Alertmanager webhook
+payloads and logs them through structured application logging.
+
+The receiver is internal to the Kubernetes cluster and is not
+exposed through an external Ingress or LoadBalancer.
+
+Alertmanager configuration is maintained in:
+
+`deploy/observability/kube-prometheus-stack/alertmanager-values.yaml`
+
+The default route sends alerts to `tasktracker-webhook`.
+The `Watchdog` alert is explicitly routed to the `null` receiver.
+Webhook notifications include resolved events
+(`send_resolved: true`).
+
 ## Development security considerations
 
 Metrics Server uses --kubelet-insecure-tls because this
