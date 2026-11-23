@@ -1,0 +1,12 @@
+{{- if .Values.rabbitmq.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tasktracker.fullname" . }}-rabbitmq-config
+  labels:
+    {{- include "tasktracker.labels" . | nindent 4 }}
+    app: {{ include "tasktracker.fullname" . }}-rabbitmq
+data:
+  99-memory-watermark.conf: |
+    vm_memory_high_watermark.absolute = {{ .Values.rabbitmq.config.memoryHighWatermark }}
+{{- end }}

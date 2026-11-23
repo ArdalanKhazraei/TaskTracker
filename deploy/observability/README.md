@@ -313,6 +313,28 @@ The configuration enables the ServiceMonitor and defines its scrape interval and
 
 The RabbitMQ Service and StatefulSet expose the metrics port through the Helm chart templates.
 
+### Memory watermark configuration
+
+RabbitMQ runs with a container memory limit of `1Gi`. Its default relative memory watermark (`0.6`) can be calculated against host-visible memory rather than the container's memory limit, resulting in an excessively high threshold.
+
+The Helm chart therefore configures an absolute memory watermark of `644245094` bytes (approximately `614.4 MiB`), representing 60% of the container memory limit.
+
+The configuration is maintained through:
+
+- `rabbitmq.config.memoryHighWatermark` in the chart values.
+- A dedicated ConfigMap mounted at `/etc/rabbitmq/conf.d/99-memory-watermark.conf`.
+- A StatefulSet checksum annotation that triggers a rollout when the configuration changes.
+
+The configuration was deployed to the `tasktracker-netpol` release and verified at runtime:
+
+- Effective watermark: `{absolute,644245094}`.
+- RabbitMQ memory usage after restart: approximately `0.138 GB`.
+- Memory alarms: none.
+- Pod readiness: `1/1`.
+- Broker status: fully booted and running.
+
+The absolute threshold is an initial operational setting and should be reviewed if the container memory limit changes.
+
 ### Network security
 
 When NetworkPolicies are enabled:

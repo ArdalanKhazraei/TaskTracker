@@ -195,6 +195,9 @@ rabbitmq:
     passwordKey: RABBITMQ_DEFAULT_PASS
     virtualHost: "/"
 
+  config:
+    memoryHighWatermark: "644245094"
+
   storage:
     existingClaim: tasktracker-rabbitmq-pvc
     size: 2Gi

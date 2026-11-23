@@ -26,6 +26,8 @@ spec:
     metadata:
       labels:
         app: {{ include "tasktracker.fullname" . }}-rabbitmq
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/rabbitmq-configmap.yaml") . | sha256sum }}
     spec:
       serviceAccountName: {{ include "tasktracker.fullname" . }}-rabbitmq
       automountServiceAccountToken: false
@@ -101,7 +103,14 @@ spec:
           volumeMounts:
             - name: rabbitmq-storage
               mountPath: {{ .Values.rabbitmq.storage.mountPath }}
+            - name: rabbitmq-config
+              mountPath: /etc/rabbitmq/conf.d/99-memory-watermark.conf
+              subPath: 99-memory-watermark.conf
+              readOnly: true
       volumes:
+        - name: rabbitmq-config
+          configMap:
+            name: {{ include "tasktracker.fullname" . }}-rabbitmq-config
         - name: rabbitmq-storage
           persistentVolumeClaim:
             claimName: {{ .Values.rabbitmq.storage.existingClaim }}
