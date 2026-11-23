@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tasktracker-webhook-test
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: tasktracker
+    release: monitoring
+spec:
+  groups:
+    - name: tasktracker-webhook-test
+      rules:
+        - alert: TaskTrackerWebhookTest
+          # Use vector(1) to trigger the test alert.
+          # Change to vector(0) > 0 to resolve it.
+          expr: vector(1)
+          for: 0s
+          labels:
+            severity: warning
+            service: tasktracker-alert-receiver
+          annotations:
+            summary: "TaskTracker webhook delivery test"
+            description: "Testing the Prometheus to Alertmanager to webhook receiver notification path."

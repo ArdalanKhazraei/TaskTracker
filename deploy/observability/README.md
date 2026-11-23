@@ -436,6 +436,42 @@ The `Watchdog` alert is explicitly routed to the `null` receiver.
 Webhook notifications include resolved events
 (`send_resolved: true`).
 
+### Webhook delivery validation
+
+A temporary PrometheusRule can be used to verify the complete
+notification path:
+
+`deploy/observability/alert-receiver/webhook-test-rule.yaml`
+
+Its alert expression can be changed between:
+
+```yaml
+expr: vector(1)
+```
+
+to trigger a firing notification, and:
+
+```yaml
+expr: vector(0) > 0
+```
+
+to resolve the alert.
+
+The test verifies:
+
+1. Prometheus discovers and evaluates the PrometheusRule.
+2. Alertmanager receives the firing or resolved alert.
+3. Alertmanager selects the webhook receiver.
+4. The receiver accepts the HTTP request.
+5. The receiver logs the Alertmanager notification payload.
+
+The test should be removed from the cluster after validation.
+The manifest is retained in Git as a reproducible test fixture.
+
+Alertmanager uses a 30-second group wait and a 5-minute group
+interval. Notification delivery, especially resolution
+notifications, may therefore be delayed by these grouping settings.
+
 ## Development security considerations
 
 Metrics Server uses --kubelet-insecure-tls because this
