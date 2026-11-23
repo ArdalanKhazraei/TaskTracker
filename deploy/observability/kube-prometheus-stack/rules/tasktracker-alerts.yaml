@@ -165,3 +165,88 @@ spec:
           annotations:
             summary: PostgreSQL exporter is unavailable
             description: Prometheus cannot scrape the PostgreSQL exporter for more than 2 minutes.
+
+    - name: tasktracker-rabbitmq
+      rules:
+        - alert: TaskTrackerRabbitMQDown
+          expr: |
+            (
+              up{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-rabbitmq"
+              } == 0
+            )
+            or
+            absent(
+              up{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-rabbitmq"
+              }
+            )
+          for: 2m
+          labels:
+            severity: critical
+            service: tasktracker-rabbitmq
+          annotations:
+            summary: TaskTracker RabbitMQ is unavailable
+            description: Prometheus cannot scrape the RabbitMQ metrics endpoint for more than 2 minutes.
+
+        - alert: TaskTrackerRabbitMQMemoryAlarm
+          expr: |
+            rabbitmq_alarms_memory_used_watermark{
+              namespace="tasktracker-netpol",
+              job="tasktracker-netpol-rabbitmq"
+            } == 1
+          for: 1m
+          labels:
+            severity: critical
+            service: tasktracker-rabbitmq
+          annotations:
+            summary: RabbitMQ memory alarm is active
+            description: RabbitMQ has reached its configured memory watermark.
+
+        - alert: TaskTrackerRabbitMQDiskAlarm
+          expr: |
+            rabbitmq_alarms_free_disk_space_watermark{
+              namespace="tasktracker-netpol",
+              job="tasktracker-netpol-rabbitmq"
+            } == 1
+          for: 1m
+          labels:
+            severity: critical
+            service: tasktracker-rabbitmq
+          annotations:
+            summary: RabbitMQ disk alarm is active
+            description: RabbitMQ has reached its configured free disk space watermark.
+
+        - alert: TaskTrackerRabbitMQQueueBacklog
+          expr: |
+            sum(
+              rabbitmq_queue_messages_ready{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-rabbitmq"
+              }
+            ) > 100
+          for: 5m
+          labels:
+            severity: warning
+            service: tasktracker-rabbitmq
+          annotations:
+            summary: RabbitMQ queue backlog is high
+            description: More than 100 messages have been waiting for delivery across RabbitMQ queues for over 5 minutes.
+
+        - alert: TaskTrackerRabbitMQUnackedMessagesHigh
+          expr: |
+            sum(
+              rabbitmq_queue_messages_unacked{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-rabbitmq"
+              }
+            ) > 100
+          for: 5m
+          labels:
+            severity: warning
+            service: tasktracker-rabbitmq
+          annotations:
+            summary: RabbitMQ unacknowledged message count is high
+            description: More than 100 delivered messages remain unacknowledged for over 5 minutes.

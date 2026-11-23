@@ -423,6 +423,34 @@ The rules were validated using `promtool check rules` and confirmed
 as loaded and healthy in Prometheus. All four alerts initially
 evaluated as inactive with no evaluation errors.
 
+### RabbitMQ alerts
+
+RabbitMQ availability and message-processing health are monitored
+through the RabbitMQ ServiceMonitor in the `tasktracker-netpol`
+namespace.
+
+The following Prometheus alerts are configured:
+
+| Alert | Condition | Severity |
+|---|---|---|
+| `TaskTrackerRabbitMQDown` | Prometheus cannot scrape the RabbitMQ metrics endpoint, or its target is absent | critical |
+| `TaskTrackerRabbitMQMemoryAlarm` | RabbitMQ memory watermark alarm is active | critical |
+| `TaskTrackerRabbitMQDiskAlarm` | RabbitMQ free disk space watermark alarm is active | critical |
+| `TaskTrackerRabbitMQQueueBacklog` | More than 100 messages are ready for delivery for 5 minutes | warning |
+| `TaskTrackerRabbitMQUnackedMessagesHigh` | More than 100 delivered messages remain unacknowledged for 5 minutes | warning |
+
+The queue backlog and unacknowledged message expressions aggregate
+the available RabbitMQ queue metrics. The current exporter metrics
+do not expose queue or virtual-host labels, so these alerts monitor
+aggregate message counts rather than individual queues.
+
+The queue thresholds are initial operational thresholds and may
+need adjustment as workload behavior is observed.
+
+The rules were validated using `promtool check rules` and confirmed
+as loaded and healthy in Prometheus. All five alerts initially
+evaluated as inactive with no evaluation errors.
+
 ### HTTP 5xx response semantics
 
 The TaskTracker API uses different HTTP status codes for different failure conditions:
