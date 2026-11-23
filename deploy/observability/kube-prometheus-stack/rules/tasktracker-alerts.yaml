@@ -85,3 +85,83 @@ spec:
           annotations:
             summary: TaskTracker API response latency is elevated
             description: Average application HTTP response latency exceeds 1 second over 5 minutes.
+
+    - name: tasktracker-postgresql
+      rules:
+        - alert: TaskTrackerPostgreSQLDown
+          expr: |
+            pg_up{
+              namespace="tasktracker-netpol",
+              job="tasktracker-netpol-postgres-exporter"
+            } == 0
+          for: 1m
+          labels:
+            severity: critical
+            service: tasktracker-postgresql
+          annotations:
+            summary: TaskTracker PostgreSQL is unavailable
+            description: The PostgreSQL exporter cannot connect to the database for more than 1 minute.
+
+        - alert: TaskTrackerPostgreSQLConnectionsHigh
+          expr: |
+            (
+              sum by (instance) (
+                pg_stat_database_numbackends{
+                  namespace="tasktracker-netpol",
+                  job="tasktracker-netpol-postgres-exporter",
+                  datname!~"template0|template1"
+                }
+              )
+              /
+              on (instance)
+              pg_settings_max_connections{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-postgres-exporter"
+              }
+            ) > 0.8
+          for: 5m
+          labels:
+            severity: warning
+            service: tasktracker-postgresql
+          annotations:
+            summary: PostgreSQL connection usage is high
+            description: PostgreSQL connection usage has exceeded 80% of max_connections for more than 5 minutes.
+
+        - alert: TaskTrackerPostgreSQLDeadlocks
+          expr: |
+            sum by (instance) (
+              increase(pg_stat_database_deadlocks{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-postgres-exporter"
+              }[5m])
+            ) > 0
+          for: 1m
+          labels:
+            severity: warning
+            service: tasktracker-postgresql
+          annotations:
+            summary: PostgreSQL deadlocks detected
+            description: One or more PostgreSQL deadlocks occurred during the last 5 minutes.
+
+        - alert: TaskTrackerPostgreSQLExporterDown
+          expr: |
+            (
+              up{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-postgres-exporter"
+              } == 0
+            )
+            or
+            absent(
+              up{
+                namespace="tasktracker-netpol",
+                job="tasktracker-netpol-postgres-exporter"
+              }
+            )
+          for: 2m
+          labels:
+            severity: critical
+            service: tasktracker-postgresql
+          annotations:
+            summary: PostgreSQL exporter is unavailable
+            description: Prometheus cannot scrape the PostgreSQL exporter for more than 2 minutes.

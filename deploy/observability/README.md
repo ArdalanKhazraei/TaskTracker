@@ -396,6 +396,33 @@ The current TaskTracker API alerts cover:
 The alert rules are managed through the Prometheus Operator using
 `PrometheusRule` resources.
 
+### PostgreSQL alerts
+
+PostgreSQL health and availability are monitored through the
+`postgres-exporter` ServiceMonitor in the `tasktracker-netpol`
+namespace.
+
+The following Prometheus alerts are configured:
+
+| Alert | Condition | Severity |
+|---|---|---|
+| `TaskTrackerPostgreSQLDown` | PostgreSQL exporter reports `pg_up == 0` | critical |
+| `TaskTrackerPostgreSQLExporterDown` | Prometheus cannot scrape the PostgreSQL exporter, or its target is absent | critical |
+| `TaskTrackerPostgreSQLConnectionsHigh` | Connection usage exceeds 80% of `max_connections` for 5 minutes | warning |
+| `TaskTrackerPostgreSQLDeadlocks` | One or more deadlocks are detected within a 5-minute window | warning |
+
+The connection usage calculation excludes PostgreSQL template
+databases (`template0` and `template1`).
+
+The database availability and exporter availability alerts are
+separate: the former detects database connectivity failures reported
+by the exporter, while the latter detects failures of the exporter
+scrape target itself.
+
+The rules were validated using `promtool check rules` and confirmed
+as loaded and healthy in Prometheus. All four alerts initially
+evaluated as inactive with no evaluation errors.
+
 ### HTTP 5xx response semantics
 
 The TaskTracker API uses different HTTP status codes for different failure conditions:
