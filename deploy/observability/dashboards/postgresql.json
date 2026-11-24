@@ -73,6 +73,7 @@
         "y": 0
       },
       "id": 1,
+      "description": "Reports whether the PostgreSQL exporter can successfully scrape the database. UP indicates a successful scrape; it does not represent complete application-level database health.",
       "options": {
         "colorMode": "background",
         "graphMode": "none",
@@ -115,6 +116,7 @@
         "y": 0
       },
       "id": 2,
+      "description": "Shows current active connections grouped by database. Compare connection counts with PostgreSQL's configured connection capacity when investigating connection pressure.",
       "options": {
         "colorMode": "value",
         "graphMode": "area",
@@ -158,6 +160,7 @@
         "y": 4
       },
       "id": 3,
+      "description": "Shows commit and rollback rates separately for each database. Sustained increases in rollbacks can indicate transaction or application problems.",
       "options": {
         "legend": {
           "displayMode": "list",
@@ -190,7 +193,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes"
+          "unit": "bytesIEC"
         },
         "overrides": []
       },
@@ -201,6 +204,7 @@
         "y": 4
       },
       "id": 4,
+      "description": "Shows the allocated size of each database. Growth over time can help identify storage trends.",
       "options": {
         "legend": {
           "displayMode": "list",
@@ -241,6 +245,7 @@
         "y": 12
       },
       "id": 5,
+      "description": "Shows the percentage of requested database blocks served from PostgreSQL shared buffers rather than read through the database block-read path. Interpret alongside workload and query patterns.",
       "options": {
         "legend": {
           "displayMode": "list",
@@ -278,6 +283,7 @@
         "y": 12
       },
       "id": 6,
+      "description": "Shows the current number of locks grouped by database. A high count alone does not prove blocking; investigate blocked sessions and lock waits when diagnosing contention.",
       "options": {
         "legend": {
           "displayMode": "list",
@@ -315,6 +321,7 @@
         "y": 20
       },
       "id": 7,
+      "description": "Shows the rate of deadlock events per database. Sustained non-zero values warrant investigation of transaction ordering and application concurrency.",
       "options": {
         "legend": {
           "displayMode": "list",
@@ -349,6 +356,7 @@
         "y": 20
       },
       "id": 8,
+      "description": "Shows PostgreSQL database block-read operations per second. These counters do not necessarily represent physical disk reads because the operating system may serve reads from its filesystem cache.",
       "options": {
         "legend": {
           "displayMode": "list",
