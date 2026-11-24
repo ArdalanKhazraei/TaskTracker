@@ -123,51 +123,63 @@ Dead-letter messages require operational inspection and an explicit recovery or 
 The API accepts an incoming `X-Correlation-ID` header or generates one when it is absent or invalid.
 
 The correlation ID travels through:
-
-1. API request middleware.
+1. API request middleware and logging scopes.
 2. The transactional outbox record.
-3. RabbitMQ message properties.
+3. RabbitMQ message properties and headers.
 4. Notifications consumer logging scopes.
 
 This enables operators to search logs across both services for a particular request.
 
-This is correlated logging, not full distributed tracing. OpenTelemetry spans and trace propagation have not been implemented.
+### Distributed tracing
+
+The API and Notifications service use OpenTelemetry with a shared `ActivitySource`.
+
+Trace context propagates through the asynchronous messaging workflow:
+
+1. The API creates the incoming HTTP server span.
+2. The outbox publisher creates a RabbitMQ producer span.
+3. The producer trace context is propagated through RabbitMQ headers (`traceparent` and `tracestate`).
+4. The Notifications consumer creates a consumer span using the propagated context.
+5. Retry publishing propagates trace context through subsequent RabbitMQ messages.
+
+Both services export traces to Tempo using OTLP over gRPC. This allows operators to inspect the API request and its downstream message-processing spans as one distributed trace.
+
+### Centralized logging
+
+Grafana Alloy collects Kubernetes pod logs from the `tasktracker-netpol` and `observability` namespaces and forwards them to Loki.
+
+The API and Notifications logs include trace and correlation identifiers in their
+request and message-processing scopes. These identifiers allow operators to
+correlate relevant log entries with distributed traces in Tempo.
 
 ### Kubernetes monitoring platform
 
 The project uses a separate observability namespace for monitoring infrastructure.
 
-The initial monitoring platform consists of:
+The monitoring platform consists of:
 
 - Metrics Server for Kubernetes resource metrics and the Metrics API.
-- Prometheus for metrics collection, querying and time-series storage.
-- Prometheus Operator for managing Prometheus resources.
+- Prometheus for time-series metrics collection and storage.
+- Prometheus Operator for managing monitoring resources.
 - Grafana for dashboards and visualization.
-- Alertmanager for alert management.
-- kube-state-metrics for Kubernetes object-state metrics.
-- Node Exporter for host-level metrics.
+- Alertmanager for alert routing and notifications.
+- kube-state-metrics for Kubernetes object metrics.
+- Node Exporter for node-level metrics.
+- Loki for centralized log storage and querying.
+- Grafana Alloy for Kubernetes log collection.
+- Tempo for distributed trace storage and querying.
 
-Metrics Server is used by Kubernetes resource-metric consumers such as
-`kubectl top` and the Horizontal Pod Autoscaler. It is not the
-long-term metrics database.
+Metrics Server provides resource metrics for `kubectl top` and autoscaling; it is not the long-term metrics database.
 
-Prometheus independently collects metrics from Kubernetes components
-and monitored applications.
+Prometheus independently collects metrics from Kubernetes components and monitored applications. TaskTracker API, PostgreSQL exporter, and RabbitMQ metrics endpoints are discovered through ServiceMonitors.
 
-The monitoring infrastructure is deployed through a separate Helm
-release and does not modify the TaskTracker application release.
+Monitoring components are deployed as separate Helm releases from the application chart. Prometheus, Grafana, Alertmanager, Loki, and Tempo use persistent storage.
 
-Prometheus, Grafana and Alertmanager use persistent storage.
+The kind configuration disables scraping of etcd, controller-manager, scheduler, and kube-proxy endpoints that are unavailable in this local environment.
 
-The initial kind configuration disables scraping of etcd,
-kube-controller-manager, kube-scheduler and kube-proxy because
-their metrics endpoints are not exposed for scraping in this setup.
+Metrics Server uses an insecure kubelet TLS verification workaround for the local kind environment. This is not a production configuration.
 
-Metrics Server uses an insecure kubelet TLS verification workaround
-for the local kind environment. This is not a production configuration.
-
-Application-specific metrics instrumentation, centralized logging
-and distributed tracing are separate implementation milestones.
+The monitoring stack is configured for local development and learning. Its single-replica components and local persistent storage do not constitute a highly available production deployment.
 
 ## Kubernetes deployment
 
@@ -200,15 +212,18 @@ The External Secrets Operator operates separately, using its own ServiceAccount 
 
 ### Network isolation
 
-The security lab uses Calico NetworkPolicies to enforce default-deny ingress and egress for the API, Notifications, PostgreSQL, and RabbitMQ workloads.
+The security lab uses Calico NetworkPolicies to isolate the API, Notifications, PostgreSQL, RabbitMQ, and PostgreSQL exporter workloads.
 
 Explicit allow rules permit only the required communication:
 
-- API and Notifications can reach PostgreSQL on TCP port `5432`.
 - API and Notifications can reach RabbitMQ on TCP port `5672`.
-- PostgreSQL and RabbitMQ accept application traffic only from the API and Notifications workloads.
-- Workloads can reach cluster DNS over UDP and TCP port `53`.
-- No general application ingress is permitted by these policies.
+- The PostgreSQL exporter, API, and Notifications can reach PostgreSQL on TCP port `5432`.
+- RabbitMQ accepts AMQP connections from API and Notifications on TCP port `5672`.
+- The API, PostgreSQL exporter, and RabbitMQ metrics endpoints permit ingress from the `observability` namespace on TCP ports `8080`, `9187`, and `15692`, respectively.
+- API and Notifications can send OTLP traces to Tempo in the `observability` namespace on TCP port `4317`.
+- The selected application and infrastructure workloads can reach cluster DNS over UDP and TCP port `53`.
+
+The API and Notifications Pods have no general ingress allowance. PostgreSQL and RabbitMQ accept only the explicitly permitted application and monitoring traffic.
 
 The policies are enabled in the security lab configuration. Their behavior was validated with connectivity tests covering both permitted and denied traffic.
 
@@ -278,7 +293,7 @@ Both services expose liveness and readiness endpoints.
 
 - Liveness determines whether the application process is running.
 - API readiness checks database connectivity.
-- Notifications readiness indicates that its database initialization and RabbitMQ consumer startup have succeeded.
+- Notifications readiness indicates that database initialization and RabbitMQ consumer startup completed successfully.
 
 The API does not require RabbitMQ to be available to accept task creation requests. The transactional outbox allows it to continue accepting and persisting work while RabbitMQ is unavailable.
 
@@ -289,7 +304,7 @@ The API does not require RabbitMQ to be available to accept task creation reques
 - `SKIP LOCKED` allows multiple publishers to work concurrently, but strict global event ordering is not guaranteed.
 - Outbox records currently have no automated retention or archival policy.
 - Dead-letter messages require operational monitoring and handling.
-- Correlation IDs provide log correlation, but OpenTelemetry distributed tracing would provide richer observability.
+- Distributed tracing and centralized logging are implemented with OpenTelemetry, Tempo, Alloy, and Loki. Production-scale availability, retention, and operational practices remain separate concerns.
 - The Notifications worker currently demonstrates processing and idempotency; actual external notification delivery is future application functionality.
 - The shared contracts project creates a build-time dependency between services, even though they remain independently deployable.
 
