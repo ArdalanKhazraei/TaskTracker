@@ -85,6 +85,7 @@
     {
       "id": 2,
       "title": "HTTP request rate by endpoint",
+      "description": "Includes Kubernetes liveness and readiness probes. Application endpoint traffic may be low or absent in an idle environment.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -124,6 +125,7 @@
     {
       "id": 3,
       "title": "Average response latency by endpoint",
+      "description": "Includes health-probe requests. Latency may primarily reflect probe processing when application traffic is idle.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -163,6 +165,7 @@
     {
       "id": 4,
       "title": "P95 response latency by endpoint",
+      "description": "Includes health-probe requests. Interpret percentiles cautiously when representative application traffic is absent.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -202,6 +205,7 @@
     {
       "id": 5,
       "title": "HTTP response rate by status code",
+      "description": "Includes health-probe responses as well as application responses.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
