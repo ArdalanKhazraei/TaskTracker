@@ -1,7 +1,11 @@
 {
   "uid": "tasktracker-api",
   "title": "TaskTracker API",
-  "tags": ["tasktracker", "api", "observability"],
+  "tags": [
+    "tasktracker",
+    "api",
+    "observability"
+  ],
   "timezone": "browser",
   "schemaVersion": 41,
   "version": 1,
@@ -14,7 +18,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "API availability",
+      "title": "API scrape health",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -71,7 +75,9 @@
       },
       "options": {
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": false
         },
@@ -272,7 +278,9 @@
       },
       "options": {
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": false
         },
@@ -281,6 +289,272 @@
         "colorMode": "value",
         "graphMode": "area",
         "justifyMode": "center"
+      }
+    },
+    {
+      "id": 7,
+      "title": "7-day API availability SLO",
+      "description": "Rolling seven-day request availability. Target: 99.5%. Provisional until seven full days of telemetry have accumulated. No eligible traffic produces no usable value, not zero. The error budget is 0.5% of eligible requests; a burn rate of 1x consumes it at the expected rate over the 30-day budget period.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "expr": "tasktracker:api_availability_ratio:7d",
+          "legendFormat": "7-day API availability SLO",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.995
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 8,
+      "title": "7-day API latency SLO",
+      "description": "Rolling seven-day proportion of eligible requests completed within 512 ms. Target: 95%. Provisional until seven full days of telemetry have accumulated. No eligible traffic produces no usable value, not zero. The error budget is 5% of eligible requests; a burn rate of 1x consumes it at the expected rate over the 30-day budget period.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "targets": [
+        {
+          "expr": "tasktracker:api_latency_within_512ms_ratio:7d",
+          "legendFormat": "7-day API latency SLO",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 9,
+      "title": "API availability error-budget burn rate",
+      "description": "Burn rate is a multiple of the 0.5% availability error budget. 1x is the budget consumption rate; higher values indicate faster consumption. No usable traffic produces no usable rate. The 6x and 14.4x lines are warning thresholds. A window with no requests has an undefined burn rate (NaN), not zero; it may appear as a gap in the chart.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 29
+      },
+      "targets": [
+        {
+          "expr": "tasktracker:api_availability_burn_rate:5m",
+          "legendFormat": "5m",
+          "refId": "A"
+        },
+        {
+          "expr": "tasktracker:api_availability_burn_rate:1h",
+          "legendFormat": "1h",
+          "refId": "B"
+        },
+        {
+          "expr": "tasktracker:api_availability_burn_rate:30m",
+          "legendFormat": "30m",
+          "refId": "C"
+        },
+        {
+          "expr": "tasktracker:api_availability_burn_rate:6h",
+          "legendFormat": "6h",
+          "refId": "D"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 6
+              },
+              {
+                "color": "red",
+                "value": 14.4
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "thresholdsStyle": {
+          "mode": "line"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "API latency error-budget burn rate",
+      "description": "Burn rate is a multiple of the 5% latency error budget for requests exceeding 512 ms. 1x is the budget consumption rate; higher values indicate faster consumption. No usable traffic produces no usable rate. The 6x and 14.4x lines are warning thresholds. A window with no requests has an undefined burn rate (NaN), not zero; it may appear as a gap in the chart.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 29
+      },
+      "targets": [
+        {
+          "expr": "tasktracker:api_latency_burn_rate:5m",
+          "legendFormat": "5m",
+          "refId": "A"
+        },
+        {
+          "expr": "tasktracker:api_latency_burn_rate:1h",
+          "legendFormat": "1h",
+          "refId": "B"
+        },
+        {
+          "expr": "tasktracker:api_latency_burn_rate:30m",
+          "legendFormat": "30m",
+          "refId": "C"
+        },
+        {
+          "expr": "tasktracker:api_latency_burn_rate:6h",
+          "legendFormat": "6h",
+          "refId": "D"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 6
+              },
+              {
+                "color": "red",
+                "value": 14.4
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "thresholdsStyle": {
+          "mode": "line"
+        }
       }
     }
   ],
