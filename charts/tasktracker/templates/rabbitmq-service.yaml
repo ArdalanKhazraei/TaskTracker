@@ -6,6 +6,7 @@ metadata:
   name: {{ include "tasktracker.fullname" . }}-rabbitmq
   labels:
     {{- include "tasktracker.labels" . | nindent 4 }}
+    app: {{ include "tasktracker.fullname" . }}-rabbitmq
 spec:
   type: {{ .Values.rabbitmq.service.type }}
   ports:

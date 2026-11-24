@@ -13,7 +13,7 @@ spec:
       - {{ .Release.Namespace }}
   selector:
     matchLabels:
-      {{- include "tasktracker.labels" . | nindent 6 }}
+      app: {{ include "tasktracker.fullname" . }}-rabbitmq
   endpoints:
     - port: metrics
       path: /metrics

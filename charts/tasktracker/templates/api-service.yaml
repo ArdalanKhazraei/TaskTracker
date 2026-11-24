@@ -6,6 +6,7 @@ metadata:
   name: {{ include "tasktracker.fullname" . }}-api
   labels:
     {{- include "tasktracker.labels" . | nindent 4 }}
+    app: {{ include "tasktracker.fullname" . }}-api
 spec:
   type: {{ .Values.api.service.type }}
   selector:

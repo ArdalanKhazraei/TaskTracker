@@ -59,8 +59,7 @@ Create the Grafana administrator Secret:
       --from-literal=admin-user=admin \
       --from-literal=admin-password="$(openssl rand -hex 32)"
 
-Install kube-prometheus-stack first. This installs the Prometheus Operator
-and the ServiceMonitor CRD required by Metrics Server.
+Install kube-prometheus-stack first. This installs the Prometheus Operator and the ServiceMonitor CRD required for TaskTracker metrics discovery.
 
     helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
       --version 93.3.1 \
@@ -149,7 +148,7 @@ The dashboard is available in Grafana under **Dashboards → TaskTracker API**.
 
 The dashboard currently includes:
 
-1. API availability based on the Prometheus `up` metric.
+1. API metrics endpoint scrape health based on the Prometheus `up` metric.
 2. HTTP request rate grouped by endpoint.
 3. Average HTTP response latency grouped by endpoint.
 4. P95 HTTP response latency grouped by endpoint.
@@ -165,6 +164,34 @@ The dashboard uses the Prometheus datasource provisioned by kube-prometheus-stac
 - Kustomize generates a content hash in the ConfigMap name. Changes to the dashboard JSON therefore produce a new ConfigMap revision.
 - The Grafana sidecar detects the new ConfigMap and reloads dashboard provisioning automatically. No Grafana restart is normally required.
 - Current API traffic includes Kubernetes health probes. Request rates and latency therefore primarily reflect `/health/live` and `/health/ready` until representative application traffic is generated.
+
+## Prometheus Scrape Discovery
+
+Prometheus discovers TaskTracker metrics endpoints through Kubernetes
+`ServiceMonitor` resources managed by the Prometheus Operator.
+
+Each component has a dedicated ServiceMonitor and a component-specific
+`app` label on its Kubernetes Service:
+
+| Component | Service label | ServiceMonitor |
+|---|---|---|
+| API | `app: tasktracker-netpol-api` | `tasktracker-netpol-api` |
+| PostgreSQL exporter | `app: tasktracker-netpol-postgres-exporter` | `tasktracker-netpol-postgres-exporter` |
+| RabbitMQ | `app: tasktracker-netpol-rabbitmq` | `tasktracker-netpol-rabbitmq` |
+
+The ServiceMonitor selector must match the corresponding Service's
+metadata labels. Pod selectors alone are not sufficient because
+ServiceMonitor discovers Services, not Pods directly.
+
+Avoid using broad chart-wide labels as ServiceMonitor selectors.
+Multiple Services can share those labels, causing multiple
+ServiceMonitors to discover and scrape the same endpoints.
+
+The component-specific selectors ensure each of the three configured
+TaskTracker metrics endpoints is discovered by its intended ServiceMonitor,
+avoiding duplicate scrapes. Verify discovery through Prometheus's
+`/api/v1/targets` endpoint and confirm that all expected targets
+report `up`.
 
 ## PostgreSQL Metrics
 
