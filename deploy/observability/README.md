@@ -164,6 +164,7 @@ The dashboard uses the Prometheus datasource provisioned by kube-prometheus-stac
 - Kustomize generates a content hash in the ConfigMap name. Changes to the dashboard JSON therefore produce a new ConfigMap revision.
 - The Grafana sidecar detects the new ConfigMap and reloads dashboard provisioning automatically. No Grafana restart is normally required.
 - Current API traffic includes Kubernetes health probes. Request rates and latency therefore primarily reflect `/health/live` and `/health/ready` until representative application traffic is generated.
+- After applying dashboard changes, remove obsolete hash-named ConfigMaps for the updated dashboard. `kubectl apply -k` creates the new revision but does not automatically delete previous revisions.
 
 ## Prometheus Scrape Discovery
 
