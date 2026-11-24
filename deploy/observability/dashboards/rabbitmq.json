@@ -14,6 +14,7 @@
   "panels": [
     {
       "id": 1,
+      "description": "Reports whether Prometheus can successfully scrape the RabbitMQ metrics endpoint. UP indicates a successful scrape; it does not guarantee that message publishing and consumption are functioning correctly.",
       "title": "RabbitMQ availability",
       "type": "stat",
       "datasource": {
@@ -65,6 +66,7 @@
     },
     {
       "id": 2,
+      "description": "Shows the current total number of messages in each queue, including ready and unacknowledged messages. Growing queue depth can indicate that consumers are not keeping up.",
       "title": "Queue depth",
       "type": "stat",
       "datasource": {
@@ -96,6 +98,7 @@
     },
     {
       "id": 3,
+      "description": "Compares messages waiting to be delivered with messages delivered to consumers but not yet acknowledged. Persistent growth in unacknowledged messages can indicate slow or stuck consumers.",
       "title": "Ready vs unacknowledged messages",
       "type": "timeseries",
       "datasource": {
@@ -126,6 +129,7 @@
     },
     {
       "id": 4,
+      "description": "Shows rates of messages received, delivered, and acknowledged by the broker. Compare these rates to understand message flow and identify potential processing backlogs.",
       "title": "Message throughput",
       "type": "timeseries",
       "datasource": {
@@ -161,6 +165,7 @@
     },
     {
       "id": 5,
+      "description": "Shows rates of message redelivery and confirmed dead-lettering. Sustained increases can indicate consumer failures, rejected messages, or retry and dead-letter activity.",
       "title": "Redelivered and dead-lettered messages",
       "type": "timeseries",
       "datasource": {
@@ -191,6 +196,7 @@
     },
     {
       "id": 6,
+      "description": "Shows current broker-wide counts of connections, channels, consumers, and queues. Changes can help identify connection growth, consumer availability, or unexpected resource usage.",
       "title": "Connections, channels, consumers and queues",
       "type": "timeseries",
       "datasource": {
@@ -231,6 +237,7 @@
     },
     {
       "id": 7,
+      "description": "Compares RabbitMQ process resident memory with its configured memory limit. Monitor memory growth and proximity to the limit because memory alarms can block publishers.",
       "title": "RabbitMQ memory",
       "type": "timeseries",
       "datasource": {
@@ -261,6 +268,7 @@
     },
     {
       "id": 8,
+      "description": "Compares available disk space with RabbitMQ's configured free-disk-space limit. Approaching the limit can trigger a disk alarm and block publishers.",
       "title": "Available disk space",
       "type": "timeseries",
       "datasource": {
@@ -291,6 +299,7 @@
     },
     {
       "id": 9,
+      "description": "Shows the memory and free-disk-space alarm indicators. An active alarm can cause RabbitMQ to apply publisher flow control or block publishing.",
       "title": "Broker alarms",
       "type": "stat",
       "datasource": {
