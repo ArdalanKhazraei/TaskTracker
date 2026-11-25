@@ -164,10 +164,10 @@ The monitoring platform consists of:
 - Grafana for dashboards and visualization.
 - Alertmanager for alert routing and notifications.
 - kube-state-metrics for Kubernetes object metrics.
-- Node Exporter for node-level metrics.
+- Grafana Alloy for Kubernetes pod log collection and forwarding.
 - Loki for centralized log storage and querying.
-- Grafana Alloy for Kubernetes log collection.
 - Tempo for distributed trace storage and querying.
+- Node Exporter for node-level metrics.
 
 Metrics Server provides resource metrics for `kubectl top` and autoscaling; it is not the long-term metrics database.
 
@@ -193,7 +193,7 @@ Each service has its own:
 
 Notifications and the API can be deployed and scaled independently.
 
-RabbitMQ and PostgreSQL run as separate infrastructure workloads in the `tasktracker` namespace.
+RabbitMQ and PostgreSQL run as separate infrastructure workloads in the `tasktracker-netpol` namespace.
 
 Persistent storage is retained independently of application deployments.
 
@@ -205,8 +205,9 @@ Each application workload uses a dedicated Kubernetes ServiceAccount:
 - `tasktracker-netpol-notifications`.
 - `tasktracker-netpol-postgres`.
 - `tasktracker-netpol-rabbitmq`.
+- `tasktracker-netpol-postgres-exporter`.
 
-Automatic mounting of ServiceAccount API tokens is disabled for all four application workloads. These application ServiceAccounts have no application-specific RoleBindings or ClusterRoleBindings, so they are not granted additional Kubernetes API permissions through application-level RBAC.
+Automatic mounting of ServiceAccount API tokens is disabled for the application and infrastructure workloads, including the PostgreSQL exporter. These workload ServiceAccounts have no application-specific RoleBindings or ClusterRoleBindings, so they are not granted additional Kubernetes API permissions through application-level RBAC.
 
 The External Secrets Operator operates separately, using its own ServiceAccount and the permissions required to synchronize secrets from Vault.
 

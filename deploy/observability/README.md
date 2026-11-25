@@ -46,6 +46,10 @@ Add the Helm repositories:
 
     helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 
+    helm repo add grafana https://grafana.github.io/helm-charts
+
+    helm repo add grafana-community https://grafana-community.github.io/helm-charts
+
     helm repo update
 
 Create the monitoring namespace:
@@ -119,7 +123,8 @@ It is provisioned using a Kustomize ConfigMap generator:
 
 - `deploy/observability/dashboards/kustomization.yaml` generates a ConfigMap from the dashboard JSON.
 - The generated ConfigMap receives the label `grafana_dashboard: "1"`.
-- The Grafana dashboard sidecar watches ConfigMaps with this label across namespaces.
+- The committed `kube-prometheus-stack` values configure the dashboard sidecar to watch ConfigMaps labelled `grafana_dashboard: "1"` in the `observability` namespace.
+- The live `monitoring` release has not yet been upgraded with these Phase 8.5 values. Its current dashboard sidecar still watches both ConfigMaps and Secrets across all namespaces.
 - When a dashboard ConfigMap changes, the sidecar writes the JSON to Grafana's provisioning directory and triggers a dashboard reload.
 
 Apply or update the dashboard:
@@ -148,12 +153,16 @@ The dashboard is available in Grafana under **Dashboards → TaskTracker API**.
 
 The dashboard currently includes:
 
-1. API metrics endpoint scrape health based on the Prometheus `up` metric.
+1. API scrape health based on the Prometheus `up` metric.
 2. HTTP request rate grouped by endpoint.
 3. Average HTTP response latency grouped by endpoint.
 4. P95 HTTP response latency grouped by endpoint.
 5. HTTP response rate grouped by status code.
 6. Total HTTP requests over the selected time range.
+7. Rolling seven-day API availability SLO.
+8. Rolling seven-day API latency SLO.
+9. API availability error-budget burn rates.
+10. API latency error-budget burn rates.
 
 The dashboard uses the Prometheus datasource provisioned by kube-prometheus-stack.
 
@@ -797,13 +806,65 @@ and must never be committed to Git.
 
 ## Persistence
 
-Prometheus, Grafana and Alertmanager use PersistentVolumeClaims
-with the standard StorageClass.
+The following components use PersistentVolumeClaims:
+
+| Component | Claim capacity |
+|---|---:|
+| TaskTracker PostgreSQL | 1 Gi |
+| RabbitMQ | 2 Gi |
+| Prometheus | 5 Gi |
+| Grafana | 1 Gi |
+| Alertmanager | 1 Gi |
+| Loki | 10 Gi |
+| Tempo | 10 Gi |
+
+The claims use the `standard` StorageClass, backed by
+node-local storage in the kind cluster.
+
+Tempo uses local filesystem trace storage with a configured
+72-hour retention period. Prometheus retention is configured
+for 14 days, subject to its 4 GB TSDB size limit.
+
+Node-local storage is not highly available. Loss or recreation
+of the kind node can result in data loss. No automated backup
+or restore process is provided by this learning environment.
+
+Two legacy retained PVCs (`tasktracker-postgres-pvc` and
+`tasktracker-rabbitmq-pvc`) are currently Pending, have no
+bound PVs, and are not used by the active workloads.
+They are cleanup candidates, but should be inspected before
+any deletion.
 
 Uninstalling Helm releases should not be treated as a
 database or metrics-data cleanup operation.
 
 Inspect PVCs and PVs before any storage cleanup.
+
+## Deployment status and configuration caveats
+
+Some Phase 8.5 resource and security improvements are committed in Git
+but have not yet been applied to the running releases.
+
+- **PostgreSQL:** The committed TaskTracker chart values define resource
+  requests of 100m CPU and 128Mi memory, and limits of 500m CPU and
+  512Mi memory. These settings have not yet been deployed to the
+  `tasktracker-netpol` release.
+
+- **Grafana sidecars:** Resource limits and requests, ConfigMap-only
+  discovery, and namespace scoping are proposed in the committed
+  kube-prometheus-stack values. The `monitoring` release has not yet
+  been upgraded with these settings.
+
+- **kube-state-metrics:** The committed values omit the Secret
+  collector. The running deployment still collects Secret metrics;
+  this change has not yet been deployed.
+
+- **Loki:** The rule sidecar is disabled in the committed values and
+  this change has been deployed and verified.
+
+- **Grafana RBAC and datasource discovery:** Treat the proposed
+  namespaced RBAC and datasource namespace settings as unverified
+  until the relevant chart templates have been rendered and checked.
 
 ## Removal
 
