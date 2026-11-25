@@ -80,3 +80,7 @@ resultsCache:
 
 memcached:
   enabled: false
+
+sidecar:
+  rules:
+    enabled: false

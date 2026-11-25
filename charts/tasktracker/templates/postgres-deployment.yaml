@@ -85,6 +85,8 @@ spec:
           volumeMounts:
             - name: postgres-storage
               mountPath: {{ .Values.postgres.storage.mountPath }}
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
 
       volumes:
         - name: postgres-storage
