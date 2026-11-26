@@ -309,6 +309,88 @@ jobs:
 
           kubectl get pods --namespace tasktracker
 
+      - name: Run application integration smoke test
+        run: |
+          kubectl port-forward \
+            --namespace tasktracker \
+            service/tasktracker-api \
+            8080:80 \
+            --address 127.0.0.1 \
+            > /tmp/tasktracker-port-forward.log 2>&1 &
+
+          PORT_FORWARD_PID=$!
+          trap 'kill "$PORT_FORWARD_PID" 2>/dev/null || true' EXIT
+
+          echo "Waiting for API..."
+
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/api/tasks > /dev/null; then
+              break
+            fi
+
+            if [ "$attempt" -eq 30 ]; then
+              cat /tmp/tasktracker-port-forward.log
+              echo "API did not become reachable."
+              exit 1
+            fi
+
+            sleep 2
+          done
+
+          TITLE="CI deployment smoke test"
+          DESCRIPTION="Created by the GitHub Actions Kubernetes deployment test."
+
+          echo "Creating a task..."
+
+          response=$(curl -fsS \
+            -X POST \
+            http://127.0.0.1:8080/api/tasks \
+            -H "Content-Type: application/json" \
+            -d "{\"title\":\"${TITLE}\",\"description\":\"${DESCRIPTION}\"}")
+
+          echo "$response" | jq .
+
+          TASK_ID=$(echo "$response" | jq -er '.id | select(type == "number")')
+
+          echo "Created task with ID: $TASK_ID"
+
+          echo "Retrieving the created task..."
+
+          retrieved=$(curl -fsS \
+            "http://127.0.0.1:8080/api/tasks/${TASK_ID}")
+
+          echo "$retrieved" | jq .
+
+          echo "$retrieved" | jq -e \
+            --arg title "$TITLE" \
+            --arg description "$DESCRIPTION" \
+            --argjson id "$TASK_ID" \
+            '.id == $id and .title == $title and .description == $description'
+
+          echo "Waiting for Notifications to process the event..."
+
+          for attempt in $(seq 1 30); do
+            processed=$(kubectl exec \
+              --namespace tasktracker \
+              deployment/tasktracker-db \
+              -- psql -U tasktracker -d tasktracker -tAc \
+              "SELECT EXISTS (
+                SELECT 1
+                FROM notifications.processed_task_created
+                WHERE task_id = ${TASK_ID}
+              );" | tr -d '[:space:]')
+
+            if [ "$processed" = "t" ]; then
+              echo "Notifications successfully processed task $TASK_ID."
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "Notifications did not process task $TASK_ID within 60 seconds."
+          exit 1
+
       - name: Show diagnostic information on failure
         if: failure()
         run: |
