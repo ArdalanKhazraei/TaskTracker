@@ -14,3 +14,4 @@ appsettings.Development.json
 *.pem
 *.key
 **/secrets/
+TaskTracker.Tests/
