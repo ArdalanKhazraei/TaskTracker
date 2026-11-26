@@ -397,3 +397,21 @@ jobs:
           kubectl get all --namespace tasktracker
           kubectl get pvc --namespace tasktracker
           kubectl describe pods --namespace tasktracker
+
+          echo "=== API logs ==="
+          kubectl logs deployment/tasktracker-api \
+            --namespace tasktracker \
+            --all-containers=true \
+            --tail=100
+
+          echo "=== PostgreSQL logs ==="
+          kubectl logs deployment/tasktracker-db \
+            --namespace tasktracker \
+            --all-containers=true \
+            --tail=100
+
+          echo "=== Notifications logs ==="
+          kubectl logs deployment/tasktracker-notifications \
+            --namespace tasktracker \
+            --all-containers=true \
+            --tail=100
