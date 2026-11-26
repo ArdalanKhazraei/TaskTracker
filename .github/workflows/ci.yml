@@ -174,3 +174,144 @@ jobs:
           tags: |
             ghcr.io/ardalankhazraei/tasktracker-notifications:${{ steps.version.outputs.version }}
             ghcr.io/ardalankhazraei/tasktracker-notifications:latest
+
+  deploy-test:
+    needs:
+      - publish-api
+      - publish-notifications
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull application images
+        run: |
+          docker pull ghcr.io/ardalankhazraei/tasktracker-api:dev
+          docker pull ghcr.io/ardalankhazraei/tasktracker-notifications:dev
+
+      - name: Create temporary kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: tasktracker
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: v3.18.4
+
+      - name: Load application images into kind
+        run: |
+          kind load docker-image ghcr.io/ardalankhazraei/tasktracker-api:dev --name tasktracker
+          kind load docker-image ghcr.io/ardalankhazraei/tasktracker-notifications:dev --name tasktracker
+
+      - name: Create namespace
+        run: kubectl create namespace tasktracker
+
+      - name: Prepare persistent storage
+        run: |
+          NODE=tasktracker-control-plane
+
+          docker exec "$NODE" mkdir -p \
+            /var/local/tasktracker-postgres \
+            /var/local/tasktracker-rabbitmq
+
+          docker exec "$NODE" chown 999:999 \
+            /var/local/tasktracker-postgres \
+            /var/local/tasktracker-rabbitmq
+
+          sed '/^---$/,$d' k8s/postgres-storage.yaml > /tmp/postgres-pv.yaml
+          sed '/^---$/,$d' k8s/rabbitmq-storage.yaml > /tmp/rabbitmq-pv.yaml
+
+          kubectl apply -f /tmp/postgres-pv.yaml
+          kubectl apply -f /tmp/rabbitmq-pv.yaml
+
+      - name: Create temporary application configuration
+        run: |
+          DB_PASSWORD="$(openssl rand -hex 16)"
+          RABBITMQ_PASSWORD="$(openssl rand -hex 16)"
+
+          kubectl create configmap tasktracker-config \
+            --namespace tasktracker \
+            --from-literal=CI=true
+
+          kubectl create secret generic tasktracker-db-secret \
+            --namespace tasktracker \
+            --from-literal=connection-string="Host=tasktracker-db;Port=5432;Database=tasktracker;Username=tasktracker;Password=${DB_PASSWORD}" \
+            --from-literal=POSTGRES_DB=tasktracker \
+            --from-literal=POSTGRES_USER=tasktracker \
+            --from-literal=POSTGRES_PASSWORD="${DB_PASSWORD}"
+
+          kubectl create secret generic notifications-db-secret \
+            --namespace tasktracker \
+            --from-literal=ConnectionStrings__DefaultConnection="Host=tasktracker-db;Port=5432;Database=tasktracker;Username=tasktracker;Password=${DB_PASSWORD}"
+
+          kubectl create secret generic tasktracker-rabbitmq-secret \
+            --namespace tasktracker \
+            --from-literal=RABBITMQ_DEFAULT_USER=tasktracker \
+            --from-literal=RABBITMQ_DEFAULT_PASS="${RABBITMQ_PASSWORD}"
+
+      - name: Start PostgreSQL and RabbitMQ
+        run: |
+          helm upgrade --install tasktracker charts/tasktracker \
+            --namespace tasktracker \
+            --values charts/tasktracker/values-dev.yaml \
+            --set api.enabled=false \
+            --set notifications.enabled=false \
+            --set api.metrics.serviceMonitor.enabled=false \
+            --set rabbitmq.serviceMonitor.enabled=false \
+            --wait \
+            --timeout 5m
+
+          kubectl rollout status deployment/tasktracker-db \
+            --namespace tasktracker \
+            --timeout=180s
+
+          kubectl rollout status statefulset/tasktracker-rabbitmq \
+            --namespace tasktracker \
+            --timeout=180s
+
+      - name: Deploy API and Notifications
+        run: |
+          helm upgrade --install tasktracker charts/tasktracker \
+            --namespace tasktracker \
+            --values charts/tasktracker/values-dev.yaml \
+            --set-string api.image.repository=ghcr.io/ardalankhazraei/tasktracker-api \
+            --set-string api.image.tag=dev \
+            --set-string notifications.image.repository=ghcr.io/ardalankhazraei/tasktracker-notifications \
+            --set-string notifications.image.tag=dev \
+            --set api.metrics.serviceMonitor.enabled=false \
+            --set rabbitmq.serviceMonitor.enabled=false \
+            --wait \
+            --timeout 5m
+
+      - name: Verify application deployments
+        run: |
+          kubectl rollout status deployment/tasktracker-api \
+            --namespace tasktracker \
+            --timeout=180s
+
+          kubectl rollout status deployment/tasktracker-notifications \
+            --namespace tasktracker \
+            --timeout=180s
+
+          kubectl get pods --namespace tasktracker
+
+      - name: Show diagnostic information on failure
+        if: failure()
+        run: |
+          kubectl get all --namespace tasktracker
+          kubectl get pvc --namespace tasktracker
+          kubectl describe pods --namespace tasktracker
