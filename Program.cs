@@ -51,6 +51,15 @@ builder.Services.AddHostedService<OutboxPublisher>();
 
 var app = builder.Build();
 
+// Apply pending database migrations before accepting requests.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider
+        .GetRequiredService<TaskTrackerDbContext>();
+
+    await db.Database.MigrateAsync();
+}
+
 app.UseMiddleware<CorrelationIdMiddleware>();
 
 // Collect HTTP request metrics, including handled exceptions.
