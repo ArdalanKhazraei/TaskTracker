@@ -33,10 +33,21 @@
     <Content Remove="TaskTracker.Notifications\**" />
     <EmbeddedResource Remove="TaskTracker.Notifications\**" />
     <None Remove="TaskTracker.Notifications\**" />
+
     <Compile Remove="TaskTracker.Contracts/**/*.cs" />
     <Content Remove="TaskTracker.Contracts\**" />
     <EmbeddedResource Remove="TaskTracker.Contracts\**" />
     <None Remove="TaskTracker.Contracts\**" />
+
+    <Compile Remove="TaskTracker.AlertReceiver/**/*.cs" />
+    <Content Remove="TaskTracker.AlertReceiver\**" />
+    <EmbeddedResource Remove="TaskTracker.AlertReceiver\**" />
+    <None Remove="TaskTracker.AlertReceiver\**" />
+
+    <Compile Remove="TaskTracker.Tests/**/*.cs" />
+    <Content Remove="TaskTracker.Tests\**" />
+    <EmbeddedResource Remove="TaskTracker.Tests\**" />
+    <None Remove="TaskTracker.Tests\**" />
   </ItemGroup>
 
 </Project>
