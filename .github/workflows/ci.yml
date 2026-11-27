@@ -92,6 +92,15 @@ jobs:
           cache-from: type=gha,scope=tasktracker-api
           cache-to: type=gha,mode=max,scope=tasktracker-api
 
+      - name: Scan API image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ghcr.io/ardalankhazraei/tasktracker-api:sha-${{ github.sha }}
+          format: table
+          vuln-type: os,library
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: '0'
+
   publish-notifications:
     needs: build-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -126,6 +135,15 @@ jobs:
             ghcr.io/ardalankhazraei/tasktracker-notifications:sha-${{ github.sha }}
           cache-from: type=gha,scope=tasktracker-notifications
           cache-to: type=gha,mode=max,scope=tasktracker-notifications
+
+      - name: Scan Notifications image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ghcr.io/ardalankhazraei/tasktracker-notifications:sha-${{ github.sha }}
+          format: table
+          vuln-type: os,library
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: '0'
 
   release-api:
     needs: build-and-test
@@ -166,6 +184,15 @@ jobs:
           cache-from: type=gha,scope=tasktracker-api
           cache-to: type=gha,mode=max,scope=tasktracker-api
 
+      - name: Scan API release image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ghcr.io/ardalankhazraei/tasktracker-api:${{ steps.version.outputs.version }}
+          format: table
+          vuln-type: os,library
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: '0'
+
   release-notifications:
     needs: build-and-test
     if: startsWith(github.ref, 'refs/tags/v')
@@ -204,6 +231,15 @@ jobs:
             ghcr.io/ardalankhazraei/tasktracker-notifications:latest
           cache-from: type=gha,scope=tasktracker-notifications
           cache-to: type=gha,mode=max,scope=tasktracker-notifications
+
+      - name: Scan Notifications release image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ghcr.io/ardalankhazraei/tasktracker-notifications:${{ steps.version.outputs.version }}
+          format: table
+          vuln-type: os,library
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: '0'
 
   deploy-test:
     needs:
