@@ -38,3 +38,4 @@ EXPOSE 8080
 USER $APP_UID
 
 ENTRYPOINT ["dotnet", "TaskTracker.dll"]
+# CI build cache verification
