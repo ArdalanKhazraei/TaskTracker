@@ -39,3 +39,4 @@ USER $APP_UID
 
 ENTRYPOINT ["dotnet", "TaskTracker.dll"]
 # CI build cache verification
+# Verify NuGet cache restoration
