@@ -101,6 +101,15 @@ jobs:
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           exit-code: '0'
 
+      - name: Fail if API image has HIGH or CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ghcr.io/ardalankhazraei/tasktracker-api:sha-${{ github.sha }}
+          format: table
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+
   publish-notifications:
     needs: build-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -144,6 +153,15 @@ jobs:
           vuln-type: os,library
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           exit-code: '0'
+
+      - name: Fail if Notifications image has HIGH or CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ghcr.io/ardalankhazraei/tasktracker-notifications:sha-${{ github.sha }}
+          format: table
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          exit-code: '1'
 
   release-api:
     needs: build-and-test
@@ -193,6 +211,15 @@ jobs:
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           exit-code: '0'
 
+      - name: Fail if API release image has HIGH or CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ghcr.io/ardalankhazraei/tasktracker-api:${{ steps.version.outputs.version }}
+          format: table
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+
   release-notifications:
     needs: build-and-test
     if: startsWith(github.ref, 'refs/tags/v')
@@ -240,6 +267,15 @@ jobs:
           vuln-type: os,library
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           exit-code: '0'
+
+      - name: Fail if Notifications release image has HIGH or CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ghcr.io/ardalankhazraei/tasktracker-notifications:${{ steps.version.outputs.version }}
+          format: table
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          exit-code: '1'
 
   deploy-test:
     needs:
