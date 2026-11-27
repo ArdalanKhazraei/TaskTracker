@@ -199,8 +199,8 @@ jobs:
 
       - name: Pull application images
         run: |
-          docker pull ghcr.io/ardalankhazraei/tasktracker-api:dev
-          docker pull ghcr.io/ardalankhazraei/tasktracker-notifications:dev
+          docker pull ghcr.io/ardalankhazraei/tasktracker-api:sha-${{ github.sha }}
+          docker pull ghcr.io/ardalankhazraei/tasktracker-notifications:sha-${{ github.sha }}
 
       - name: Create temporary kind cluster
         uses: helm/kind-action@v1
@@ -214,8 +214,8 @@ jobs:
 
       - name: Load application images into kind
         run: |
-          kind load docker-image ghcr.io/ardalankhazraei/tasktracker-api:dev --name tasktracker
-          kind load docker-image ghcr.io/ardalankhazraei/tasktracker-notifications:dev --name tasktracker
+          kind load docker-image ghcr.io/ardalankhazraei/tasktracker-api:sha-${{ github.sha }} --name tasktracker
+          kind load docker-image ghcr.io/ardalankhazraei/tasktracker-notifications:sha-${{ github.sha }} --name tasktracker
 
       - name: Create namespace
         run: kubectl create namespace tasktracker
@@ -289,9 +289,9 @@ jobs:
             --namespace tasktracker \
             --values charts/tasktracker/values-dev.yaml \
             --set-string api.image.repository=ghcr.io/ardalankhazraei/tasktracker-api \
-            --set-string api.image.tag=dev \
+            --set-string api.image.tag=sha-${{ github.sha }} \
             --set-string notifications.image.repository=ghcr.io/ardalankhazraei/tasktracker-notifications \
-            --set-string notifications.image.tag=dev \
+            --set-string notifications.image.tag=sha-${{ github.sha }} \
             --set api.metrics.serviceMonitor.enabled=false \
             --set rabbitmq.serviceMonitor.enabled=false \
             --wait \
