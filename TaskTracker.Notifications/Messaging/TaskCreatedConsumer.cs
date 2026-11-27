@@ -96,6 +96,41 @@ public sealed class TaskCreatedConsumer : BackgroundService
                 "TaskTracker Notifications",
                 stoppingToken);
 
+        connection.ConnectionShutdownAsync += (_, _) =>
+        {
+            _workerStatus.SetReady(false);
+
+            _logger.LogWarning(
+                "RabbitMQ connection shut down. Notifications worker is not ready.");
+
+            return Task.CompletedTask;
+        };
+
+        var consumerStarted = 0;
+
+        connection.RecoverySucceededAsync += (_, _) =>
+        {
+            if (Volatile.Read(ref consumerStarted) == 1)
+            {
+                _workerStatus.SetReady(true);
+
+                _logger.LogInformation(
+                    "RabbitMQ connection recovered. Notifications worker is ready.");
+            }
+
+            return Task.CompletedTask;
+        };
+
+        connection.ConnectionRecoveryErrorAsync += (_, _) =>
+        {
+            _workerStatus.SetReady(false);
+
+            _logger.LogWarning(
+                "RabbitMQ connection recovery failed. Notifications worker remains not ready.");
+
+            return Task.CompletedTask;
+        };
+
         await using var channel =
             await connection.CreateChannelAsync(
                 cancellationToken: stoppingToken);
@@ -394,6 +429,8 @@ public sealed class TaskCreatedConsumer : BackgroundService
             consumer: consumer,
             cancellationToken: stoppingToken);
         
+        Interlocked.Exchange(ref consumerStarted, 1);
+
         _workerStatus.SetReady(true);
 
         _logger.LogInformation(
