@@ -30,6 +30,26 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore TaskTracker.Tests/TaskTracker.Tests.csproj
 
+      - name: Audit NuGet dependencies
+        shell: bash
+        run: |
+          projects=(
+            "TaskTracker.csproj"
+            "TaskTracker.Notifications/TaskTracker.Notifications.csproj"
+            "TaskTracker.AlertReceiver/TaskTracker.AlertReceiver.csproj"
+            "TaskTracker.Contracts/TaskTracker.Contracts.csproj"
+            "TaskTracker.Tests/TaskTracker.Tests.csproj"
+          )
+
+          for project in "${projects[@]}"; do
+            echo "Auditing: $project"
+
+            dotnet restore "$project" \
+              -p:NuGetAudit=true \
+              -p:NuGetAuditLevel=low \
+              -p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904
+          done
+
       - name: Build
         run: dotnet build TaskTracker.Tests/TaskTracker.Tests.csproj --no-restore
 
