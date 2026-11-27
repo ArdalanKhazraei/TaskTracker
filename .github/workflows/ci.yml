@@ -401,6 +401,11 @@ jobs:
 
       - name: Verify application deployments
         run: |
+          # TEMPORARY: Test failure diagnostics with an invalid API image.
+          kubectl set image deployment/tasktracker-api \
+            tasktracker-api=ghcr.io/ardalankhazraei/tasktracker-api:ci-intentional-missing-image \
+            --namespace tasktracker
+
           kubectl rollout status deployment/tasktracker-api \
             --namespace tasktracker \
             --timeout=180s
@@ -496,6 +501,7 @@ jobs:
       - name: Show diagnostic information on failure
         if: failure()
         run: |
+          set +e
           kubectl get all --namespace tasktracker
           kubectl get pvc --namespace tasktracker
           kubectl describe pods --namespace tasktracker
@@ -517,3 +523,29 @@ jobs:
             --namespace tasktracker \
             --all-containers=true \
             --tail=100
+
+          echo "=== Kubernetes events ==="
+          kubectl get events \
+            --namespace tasktracker \
+            --sort-by=.metadata.creationTimestamp
+
+          echo "=== Previous API container logs ==="
+          kubectl logs deployment/tasktracker-api \
+            --namespace tasktracker \
+            --all-containers=true \
+            --previous \
+            --tail=100 || true
+
+          echo "=== Previous Notifications container logs ==="
+          kubectl logs deployment/tasktracker-notifications \
+            --namespace tasktracker \
+            --all-containers=true \
+            --previous \
+            --tail=100 || true
+
+          echo "=== Previous PostgreSQL container logs ==="
+          kubectl logs deployment/tasktracker-db \
+            --namespace tasktracker \
+            --all-containers=true \
+            --previous \
+            --tail=100 || true
