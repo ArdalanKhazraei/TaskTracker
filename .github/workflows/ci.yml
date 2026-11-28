@@ -420,6 +420,29 @@ jobs:
             --wait \
             --timeout 5m
 
+      - name: Verify database migration Job
+        run: |
+          kubectl wait \
+            --for=condition=complete \
+            job/tasktracker-api-migrations \
+            --namespace tasktracker \
+            --timeout=180s
+
+          echo "=== Migration Job status ==="
+          kubectl describe job tasktracker-api-migrations \
+            --namespace tasktracker
+
+          echo "=== Migration Job logs ==="
+          MIGRATION_LOGS=$(kubectl logs job/tasktracker-api-migrations \
+            --namespace tasktracker)
+
+          echo "$MIGRATION_LOGS"
+
+          if ! grep -q "Database migrations completed successfully." <<< "$MIGRATION_LOGS"; then
+            echo "ERROR: Database migration success message was not found."
+            exit 1
+          fi
+
       - name: Verify application deployments
         run: |
           kubectl rollout status deployment/tasktracker-api \
