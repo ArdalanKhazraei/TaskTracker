@@ -493,6 +493,81 @@ jobs:
           echo "Notifications did not process task $TASK_ID within 60 seconds."
           exit 1
 
+      - name: Test Helm rollback after failed upgrade
+        run: |
+          NAMESPACE=tasktracker
+          RELEASE=tasktracker
+          INVALID_TAG=ci-intentional-missing-image
+
+          echo "=== Recording current deployed revision ==="
+
+          CURRENT_REVISION=$(helm history "$RELEASE" \
+            --namespace "$NAMESPACE" \
+            --output json | jq -er \
+            '[.[] | select(.status == "deployed")] | last | .revision')
+
+          echo "Current deployed revision: $CURRENT_REVISION"
+
+          echo "=== Attempting upgrade with an invalid API image ==="
+
+          if helm upgrade "$RELEASE" charts/tasktracker \
+            --namespace "$NAMESPACE" \
+            --reuse-values \
+            --set-string api.image.tag="$INVALID_TAG" \
+            --wait \
+            --timeout 90s; then
+            echo "ERROR: The intentionally invalid upgrade unexpectedly succeeded."
+            exit 1
+          else
+            echo "Expected failure: Helm rejected the invalid API image upgrade."
+          fi
+
+          echo "=== Verifying Helm recorded the failed upgrade ==="
+
+          helm history "$RELEASE" --namespace "$NAMESPACE"
+
+          FAILED_STATUS=$(helm history "$RELEASE" \
+            --namespace "$NAMESPACE" \
+            --output json | jq -er '.[-1].status')
+
+          if [ "$FAILED_STATUS" != "failed" ]; then
+            echo "ERROR: Expected latest Helm revision to be failed, got: $FAILED_STATUS"
+            exit 1
+          fi
+
+          echo "=== Rolling back to revision $CURRENT_REVISION ==="
+
+          helm rollback "$RELEASE" "$CURRENT_REVISION" \
+            --namespace "$NAMESPACE" \
+            --wait \
+            --timeout 5m
+
+          echo "=== Verifying application deployments after rollback ==="
+
+          kubectl rollout status deployment/tasktracker-api \
+            --namespace "$NAMESPACE" \
+            --timeout=180s
+
+          kubectl rollout status deployment/tasktracker-notifications \
+            --namespace "$NAMESPACE" \
+            --timeout=180s
+
+          EXPECTED_API_IMAGE="ghcr.io/ardalankhazraei/tasktracker-api:sha-${{ github.sha }}"
+
+          ACTUAL_API_IMAGE=$(kubectl get deployment tasktracker-api \
+            --namespace "$NAMESPACE" \
+            -o jsonpath='{.spec.template.spec.containers[?(@.name=="tasktracker-api")].image}')
+
+          echo "Expected API image: $EXPECTED_API_IMAGE"
+          echo "Actual API image:   $ACTUAL_API_IMAGE"
+
+          if [ "$ACTUAL_API_IMAGE" != "$EXPECTED_API_IMAGE" ]; then
+            echo "ERROR: API image was not restored to the original version."
+            exit 1
+          fi
+
+          echo "=== Helm rollback validation succeeded ==="
+
       - name: Show diagnostic information on failure
         if: failure()
         run: |
