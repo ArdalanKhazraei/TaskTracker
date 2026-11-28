@@ -518,7 +518,7 @@ jobs:
         run: |
           NAMESPACE=tasktracker
           RELEASE=tasktracker
-          INVALID_TAG=ci-intentional-missing-image
+          INVALID_NOTIFICATIONS_TAG=ci-intentional-missing-image
 
           echo "=== Recording current deployed revision ==="
 
@@ -529,18 +529,18 @@ jobs:
 
           echo "Current deployed revision: $CURRENT_REVISION"
 
-          echo "=== Attempting upgrade with an invalid API image ==="
+          echo "=== Attempting upgrade with an invalid Notifications image ==="
 
           if helm upgrade "$RELEASE" charts/tasktracker \
             --namespace "$NAMESPACE" \
             --reuse-values \
-            --set-string api.image.tag="$INVALID_TAG" \
+            --set-string notifications.image.tag="$INVALID_NOTIFICATIONS_TAG" \
             --wait \
             --timeout 90s; then
             echo "ERROR: The intentionally invalid upgrade unexpectedly succeeded."
             exit 1
           else
-            echo "Expected failure: Helm rejected the invalid API image upgrade."
+            echo "Expected failure: Helm rejected the invalid Notifications image upgrade."
           fi
 
           echo "=== Verifying Helm recorded the failed upgrade ==="
@@ -584,6 +584,20 @@ jobs:
 
           if [ "$ACTUAL_API_IMAGE" != "$EXPECTED_API_IMAGE" ]; then
             echo "ERROR: API image was not restored to the original version."
+            exit 1
+          fi
+
+          EXPECTED_NOTIFICATIONS_IMAGE="ghcr.io/ardalankhazraei/tasktracker-notifications:sha-${{ github.sha }}"
+
+          ACTUAL_NOTIFICATIONS_IMAGE=$(kubectl get deployment tasktracker-notifications \
+            --namespace "$NAMESPACE" \
+            -o jsonpath='{.spec.template.spec.containers[?(@.name=="tasktracker-notifications")].image}')
+
+          echo "Expected Notifications image: $EXPECTED_NOTIFICATIONS_IMAGE"
+          echo "Actual Notifications image:   $ACTUAL_NOTIFICATIONS_IMAGE"
+
+          if [ "$ACTUAL_NOTIFICATIONS_IMAGE" != "$EXPECTED_NOTIFICATIONS_IMAGE" ]; then
+            echo "ERROR: Notifications image was not restored to the original version."
             exit 1
           fi
 
