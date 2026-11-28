@@ -29,6 +29,10 @@ api:
     existingSecret: tasktracker-db-secret
     secretKey: connection-string
 
+  migrationJob:
+    backoffLimit: 3
+    activeDeadlineSeconds: 300
+
   rabbitmq:
     existingSecret: tasktracker-rabbitmq-secret
     userKey: RABBITMQ_DEFAULT_USER

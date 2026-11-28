@@ -10,10 +10,23 @@ using TaskTracker.Outbox;
 using TaskTracker.Middleware;
 using TaskTracker.Contracts.Telemetry;
 
+const string migrationArgument = "--migrate";
+
+var runMigrations = args.Contains(
+    migrationArgument,
+    StringComparer.OrdinalIgnoreCase);
+
+var builderArgs = args
+    .Where(argument => !string.Equals(
+        argument,
+        migrationArgument,
+        StringComparison.OrdinalIgnoreCase))
+    .ToArray();
+
 Activity.DefaultIdFormat = ActivityIdFormat.W3C;
 Activity.ForceDefaultIdFormat = true;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(builderArgs);
 
 builder.Services.AddControllers();
 
@@ -51,13 +64,21 @@ builder.Services.AddHostedService<OutboxPublisher>();
 
 var app = builder.Build();
 
-// Apply pending database migrations before accepting requests.
-await using (var scope = app.Services.CreateAsyncScope())
+if (runMigrations)
 {
-    var db = scope.ServiceProvider
-        .GetRequiredService<TaskTrackerDbContext>();
+    // Apply pending database migrations.
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<TaskTrackerDbContext>();
 
-    await db.Database.MigrateAsync();
+        await db.Database.MigrateAsync();
+    }
+
+    Console.WriteLine("Database migrations completed successfully.");
+
+    await app.DisposeAsync();
+    return;
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
