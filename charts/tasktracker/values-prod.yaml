@@ -1,6 +1,10 @@
 api:
   replicas: 3
 
+  image:
+    repository: ghcr.io/ardalankhazraei/tasktracker-api
+    tag: "2.8.0"
+
   resources:
     requests:
       cpu: 250m
@@ -12,6 +16,10 @@ api:
 notifications:
   replicas: 2
 
+  image:
+    repository: ghcr.io/ardalankhazraei/tasktracker-notifications
+    tag: "2.8.0"
+
   resources:
     requests:
       cpu: 100m
@@ -19,3 +27,12 @@ notifications:
     limits:
       cpu: 500m
       memory: 512Mi
+postgres:
+  storage:
+    storageClassName: ""
+    volumeName: ""
+
+rabbitmq:
+  storage:
+    storageClassName: ""
+    volumeName: ""

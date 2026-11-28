@@ -11,7 +11,9 @@ metadata:
 spec:
   accessModes:
     - {{ .Values.rabbitmq.storage.accessMode }}
-  storageClassName: {{ .Values.rabbitmq.storage.storageClassName }}
+  {{- with .Values.rabbitmq.storage.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   {{- with .Values.rabbitmq.storage.volumeName }}
   volumeName: {{ . | quote }}
   {{- end }}

@@ -11,7 +11,9 @@ metadata:
 spec:
   accessModes:
     - {{ .Values.postgres.storage.accessMode }}
-  storageClassName: {{ .Values.postgres.storage.storageClassName }}
+  {{- with .Values.postgres.storage.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   {{- with .Values.postgres.storage.volumeName }}
   volumeName: {{ . | quote }}
   {{- end }}
