@@ -277,6 +277,27 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
 
+  create-github-release:
+    needs:
+      - build-and-test
+      - release-api
+      - release-notifications
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "TaskTracker ${GITHUB_REF_NAME}" \
+            --generate-notes
+
   deploy-test:
     needs:
       - publish-api
